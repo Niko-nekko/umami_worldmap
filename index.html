@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>国境マップ(統合版)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif; background: #1b1b1f; }
+  #app { display: flex; height: 100%; }
+  #map { flex: 1; background: #1b1b1f; }
+  #side { width: 300px; background: #25252b; color: #eee; display: flex; flex-direction: column; border-left: 1px solid #000; }
+  #side h1 { font-size: 16px; margin: 0; padding: 12px; border-bottom: 1px solid #111; }
+  #auth { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #111; }
+  #auth input { width: 100%; padding: 4px; margin-bottom: 6px; background: #1b1b1f; color: #fff; border: 1px solid #555; border-radius: 4px; }
+  #authStatus { margin-bottom: 6px; }
+  #saveStatus { margin-top: 6px; font-size: 12px; min-height: 1em; }
+  #opts { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #111; }
+  #list { flex: 1; overflow-y: auto; padding: 8px; }
+  .item { background: #2f2f37; border-radius: 6px; padding: 8px; margin-bottom: 8px; border: 2px solid transparent; }
+  .item.active { border-color: #fff; }
+  .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .row input[type=text] { flex: 1; min-width: 0; padding: 4px; background: #1b1b1f; color: #fff; border: 1px solid #555; border-radius: 4px; }
+  .row input[type=text]:disabled { opacity: .7; }
+  .row input[type=color] { width: 32px; height: 28px; padding: 0; border: none; background: none; }
+  .meta { font-size: 12px; color: #aaa; margin-bottom: 6px; }
+  button { background: #4a4a55; color: #fff; border: none; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
+  button:hover { background: #5d5d6b; }
+  button.danger { background: #8a3a3a; }
+  button, input { font-family: inherit; }   /* ボタンと入力欄にも、同じフォントを使う */
+  #more { margin-top: 8px; }
+  #more summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 10px 12px; background: #2f2f37; color: #ddd; font-size: 13px; font-weight: 600; border-radius: 6px; user-select: none;
+  }
+  #more summary::-webkit-details-marker { display: none; }   /* Safari用 */
+  #more summary::before { content: '▸ '; }
+  #more[open] summary::before { content: '▾ '; }
+  #more summary:hover { background: #3a3a44; }
+  #more[open] summary { border-radius: 6px 6px 0 0; }
+  #more > :not(summary) { margin-top: 8px; }
+  #foot { padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid #111; }
+  #credit { padding: 8px 12px; font-size: 11px; color: #bbb; border-top: 1px solid #111; line-height: 1.6; }
+  #credit .small { margin-top: 4px; font-size: 11px; color: #888; }
+  #credit a { color: #9ab; }
+  #coords { position: absolute; left: 10px; bottom: 10px; z-index: 1000; background: rgba(0,0,0,.7); color: #fff;
+            padding: 4px 8px; border-radius: 4px; font: 12px/1.4 monospace; pointer-events: none; }
+  .bname { background: none; border: none; box-shadow: none; color: #fff; font-weight: 700;
+            text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .leaflet-tooltip.bname::before { display: none; }
+  @media (max-width: 700px) {
+  #app { flex-direction: column; height: 100%; height: 100dvh; }
+  #map { flex: 0 0 60%; min-height: 200px; }          /* 地図は画面の45%に固定 */
+  #side { width: 100%; flex: 1 1 0; min-height: 0; overflow-y: auto; }   /* サイドバー全体を縦にスクロール */
+  #side > * { flex-shrink: 0; }                        /* 中身が潰れないようにする */
+  #list { flex: none; overflow: visible; min-height: 140px; }   /* リストは中身の高さのまま */
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map">
+    <div id="coords">X: -, Z: -</div>
+  </div>
+  <div id="side">
+    <h1>国一覧</h1>
+    <details id="more"><summary>ログイン</summary>
+    <div id="auth">
+      <div id="authStatus">確認中…</div>
+      <form id="loginForm" hidden>
+        <input type="password" id="password" placeholder="管理者パスワード" autocomplete="current-password" required>
+        <button type="submit">国王ログイン</button>
+      </form>
+      <button id="btnLogout" hidden>ログアウト</button>
+      <div id="saveStatus"></div>
+    </div>
+    </details>
+    <div id="opts" hidden>
+      <label><input type="checkbox" id="snapOnCreate" checked> 作成時にチャンク境界(16ブロック)へ吸着</label>
+    </div>
+    <div id="list"></div>
+    <div id="foot">
+      <button id="btnReload">最新を読み込む</button>
+      <button id="btnExport">JSON書き出し</button>
+      <button id="btnImport" hidden>JSON読み込み</button>
+      <button id="btnClear" class="danger" hidden>全削除</button>
+      <div id="credit">
+        <div>製作者:にしねこ,cloudさん mail:nishineko58@gmail.com</div>
+        <div class="small">
+          地図画像: <a href="https://unmined.net/" target="_blank" rel="noopener">uNmINeD</a> で生成。
+          非公式のファンサイトです。MinecraftはMojang / Microsoftの商標で、本サイトはその公式とは無関係です。AIを使用しています。
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept=".json,.geojson,application/json" hidden>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+'use strict';
+
+/* ===== Supabase設定(ここを自分のプロジェクトの値に書き換える) ===== */
+const SUPABASE_URL = 'https://qpyargbopqmxomhgytbc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ElS-NK0vqGSIT6KidcoBpA_yvSX0H7Z';   // 公開キー。秘密のキー(secret / service_role)は絶対に書かない
+// 管理者アカウントのメールアドレス。画面ではパスワードだけを入力させる。
+// メールアドレスは公開されても問題ないが、パスワードは絶対にここへ書かない(Supabase側で設定する)
+const ADMIN_EMAIL = 'maikuranoaji@example.com';
+const configured = !SUPABASE_URL.includes('YOUR-PROJECT') && !SUPABASE_KEY.includes('YOUR_KEY');
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+/* ===== 設定 ===== */
+const CHUNK = 16;
+const PALETTE = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fa5'];
+const MIN_ZOOM = -4;       // タイルの最小ズーム(make_tiles.pyの --min-zoom と合わせる)
+const NATIVE_MAX = 2;      // タイルが存在する最大ズーム(make_tiles.py が表示する値。--ppb 2 なら 1)
+
+/*
+ * 座標系:
+ *  Leaflet(CRS.Simple) の lng = ブロックX、lat = -ブロックZ
+ *  (MinecraftはZが南向きにプラス、Leafletのlatは上向きにプラスなので符号を反転)
+ *  ズームzでは 1ブロック = 2^z ピクセル
+ */
+const map = L.map('map', {
+  crs: L.CRS.Simple,
+  minZoom: MIN_ZOOM,
+  maxZoom: 3,
+  zoomSnap: 1,
+  center: [0, 0],
+  zoom: -1,
+  attributionControl: false
+});
+
+/* ===== 地図タイル ===== */
+L.tileLayer('tiles/{z}/{x}/{y}.png', {
+  tileSize: 256,
+  minNativeZoom: MIN_ZOOM,
+  maxNativeZoom: NATIVE_MAX,
+  minZoom: MIN_ZOOM,
+  maxZoom: 3,
+  noWrap: true,
+  errorTileUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+}).addTo(map);
+
+/* ===== チャンク/リージョングリッド ===== */
+const ChunkGrid = L.GridLayer.extend({
+  createTile(coords) {
+    const size = this.getTileSize();
+    const tile = document.createElement('canvas');
+    tile.width = size.x; tile.height = size.y;
+    const ctx = tile.getContext('2d');
+    const z = coords.z, scale = Math.pow(2, z);
+    const step = z >= 1 ? 16 : (z >= -2 ? 64 : 512);
+    const bx0 = coords.x * size.x / scale, bx1 = (coords.x + 1) * size.x / scale;
+    const bz0 = coords.y * size.y / scale, bz1 = (coords.y + 1) * size.y / scale;
+    const color = g => g === 0 ? 'rgba(255,80,80,.85)'
+                      : (g % 512 === 0 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.14)');
+    ctx.lineWidth = 1;
+    for (let gx = Math.ceil(bx0 / step) * step; gx < bx1; gx += step) {
+      const px = Math.round((gx - bx0) * scale) + 0.5;
+      ctx.strokeStyle = color(gx);
+      ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, size.y); ctx.stroke();
+    }
+    for (let gz = Math.ceil(bz0 / step) * step; gz < bz1; gz += step) {
+      const py = Math.round((gz - bz0) * scale) + 0.5;
+      ctx.strokeStyle = color(gz);
+      ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(size.x, py); ctx.stroke();
+    }
+    return tile;
+  }
+});
+new ChunkGrid({ tileSize: 256, minZoom: MIN_ZOOM, maxZoom: 3, pane: 'overlayPane' }).addTo(map);
+
+/* ===== カーソル座標表示 ===== */
+const coordsEl = document.getElementById('coords');
+map.on('mousemove', e => {
+  const x = Math.floor(e.latlng.lng), z = Math.floor(-e.latlng.lat);
+  coordsEl.textContent =
+    `X: ${x}  Z: ${z}  | チャンク: ${Math.floor(x / 16)}, ${Math.floor(z / 16)}` +
+    `  | ネザー: ${Math.floor(x / 8)}, ${Math.floor(z / 8)}`;
+});
+
+/* ===== 状態 ===== */
+let user = null;          // ログイン中のユーザー
+let canEdit = false;      // editors表に登録された管理者か
+let controlsShown = false;
+const borders = L.featureGroup().addTo(map);
+let selected = null;
+const listEl = document.getElementById('list');
+const saveStatusEl = document.getElementById('saveStatus');
+
+function setStatus(msg, isError = false) {
+  saveStatusEl.textContent = msg;
+  saveStatusEl.style.color = isError ? '#ff8a8a' : '#9fd39f';
+}
+function newId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+  });
+}
+
+/* ===== 国境レイヤー ===== */
+function styleLayer(layer) {
+  const c = layer.feature.properties.color;
+  const weight = layer === selected ? 5 : 3;
+  if (layer instanceof L.Polygon) {
+    layer.setStyle({ color: c, weight, fillColor: c, fillOpacity: 0.2 });
+  } else {
+    layer.setStyle({ color: c, weight });
+  }
+}
+
+function registerLayer(layer) {
+  if (!layer.feature) layer.feature = { type: 'Feature', properties: {} };
+  const p = layer.feature.properties = layer.feature.properties || {};
+  if (!p.id) p.id = newId();
+  if (!p.name) p.name = `国${borders.getLayers().length + 1}`;
+  if (!p.color) p.color = PALETTE[borders.getLayers().length % PALETTE.length];
+  styleLayer(layer);
+  layer.bindTooltip(p.name, { permanent: true, direction: 'center', className: 'bname' });
+  layer.on('click', () => select(layer));
+  layer.on('pm:edit pm:dragend', () => { persist(); renderList(); });
+  borders.addLayer(layer);
+}
+
+function select(layer) {
+  const prev = selected;
+  selected = layer;
+  if (prev && borders.hasLayer(prev)) styleLayer(prev);
+  if (layer) styleLayer(layer);
+  for (const item of listEl.children) item.classList.toggle('active', item._layer === layer);
+}
+
+/* --- 吸着 --- */
+function snapLL(x) {
+  if (Array.isArray(x)) return x.map(snapLL);
+  return L.latLng(Math.round(x.lat / CHUNK) * CHUNK + 0, Math.round(x.lng / CHUNK) * CHUNK + 0);
+}
+function snapLayer(layer) {
+  layer.setLatLngs(snapLL(layer.getLatLngs()));
+  if (layer.pm && layer.pm.enabled()) { layer.pm.disable(); layer.pm.enable(); }
+}
+
+/* --- 面積/長さ --- */
+function measure(layer) {
+  let pts = layer.getLatLngs();
+  while (Array.isArray(pts[0])) pts = pts[0];
+  const xy = pts.map(p => [p.lng, -p.lat]);
+  if (layer instanceof L.Polygon) {
+    let s = 0;
+    for (let i = 0; i < xy.length; i++) {
+      const [x1, z1] = xy[i], [x2, z2] = xy[(i + 1) % xy.length];
+      s += x1 * z2 - x2 * z1;
+    }
+    const a = Math.abs(s) / 2;
+    return `面積: ${Math.round(a).toLocaleString()} ブロック² (${(a / 256).toFixed(1)} チャンク)`;
+  }
+  let len = 0;
+  for (let i = 1; i < xy.length; i++) len += Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]);
+  return `長さ: ${Math.round(len).toLocaleString()} ブロック`;
+}
+
+/* --- サイドバー描画(名前は textContent/value で入れるのでHTML注入にならない) --- */
+function el(tag, props = {}, children = []) {
+  const e = Object.assign(document.createElement(tag), props);
+  children.forEach(c => e.appendChild(c));
+  return e;
+}
+function renderList() {
+  listEl.textContent = '';
+  borders.eachLayer(layer => {
+    const p = layer.feature.properties;
+    const color = el('input', { type: 'color', value: p.color, disabled: !canEdit });
+    color.addEventListener('input', () => { p.color = color.value; styleLayer(layer); persist(); });
+    const name = el('input', { type: 'text', value: p.name, disabled: !canEdit });
+    name.addEventListener('input', () => { p.name = name.value; layer.setTooltipContent(p.name); persist(); });
+
+    const btnGo = el('button', { textContent: '移動' });
+    btnGo.addEventListener('click', e => { e.stopPropagation(); map.fitBounds(layer.getBounds(), { padding: [40, 40] }); });
+    const buttons = [btnGo];
+
+    if (canEdit) {
+      const btnSnap = el('button', { textContent: '16に吸着' });
+      btnSnap.addEventListener('click', e => { e.stopPropagation(); snapLayer(layer); persist(); renderList(); });
+      const btnDel = el('button', { textContent: '削除', className: 'danger' });
+      btnDel.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!confirm(`「${p.name}」を削除しますか?`)) return;
+        borders.removeLayer(layer);
+        if (selected === layer) selected = null;
+        persist(); renderList();
+      });
+      buttons.push(btnSnap, btnDel);
+    }
+
+    const item = el('div', { className: 'item' + (layer === selected ? ' active' : '') }, [
+      el('div', { className: 'row' }, [color, name]),
+      el('div', { className: 'meta', textContent: measure(layer) }),
+      el('div', { className: 'row' }, buttons)
+    ]);
+    item._layer = layer;
+    item.addEventListener('click', () => select(layer));
+    listEl.appendChild(item);
+  });
+}
+
+/* ===== GeoJSON変換(座標は [X, Z] ブロック) ===== */
+function toBlockCoords(c) {
+  // Leafletの [lng, lat] → [X, Z]
+  if (typeof c[0] === 'number') return [Math.round(c[0] * 100) / 100, Math.round(-c[1] * 100) / 100 + 0];
+  return c.map(toBlockCoords);
+}
+function buildFC() {
+  const fc = {
+    type: 'FeatureCollection',
+    coordinateSystem: 'minecraft-block-xz (X: east+, Z: south+)',
+    features: []
+  };
+  borders.eachLayer(layer => {
+    const f = layer.toGeoJSON(6);
+    f.geometry.coordinates = toBlockCoords(f.geometry.coordinates);
+    f.properties = Object.assign({}, layer.feature.properties);
+    fc.features.push(f);
+  });
+  return fc;
+}
+function importFC(data, newIds = false) {
+  L.geoJSON(data, {
+    coordsToLatLng: c => L.latLng(-c[1], c[0]),
+    filter: f => f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'LineString')
+  }).eachLayer(layer => {
+    // ファイルから読み込むときは、同じIDの重複を避けるため新しいIDを振る
+    if (newIds && layer.feature && layer.feature.properties) delete layer.feature.properties.id;
+    registerLayer(layer);
+  });
+  renderList();
+}
+
+/* ===== Supabaseとの同期 ===== */
+let knownIds = new Set();     // サーバーに保存済みの図形ID(削除の検出に使う)
+let persistTimer = null;
+let syncQueue = Promise.resolve();
+
+function persist() {          // 呼び出しが続いても、最後の変更から0.8秒後に1回だけ送る
+  if (!sb || !canEdit) return;
+  clearTimeout(persistTimer);
+  setStatus('未保存の変更があります…');
+  persistTimer = setTimeout(() => { persistTimer = null; enqueueSync(); }, 800);
+}
+function enqueueSync() {
+  syncQueue = syncQueue.then(syncToSupabase).catch(e => {
+    console.error(e);
+    setStatus('保存に失敗: ' + (e.message || e), true);
+  });
+  return syncQueue;
+}
+async function flushNow() {
+  if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; await enqueueSync(); }
+  else await syncQueue;
+}
+async function syncToSupabase() {
+  if (!sb || !canEdit || !user) return;
+  setStatus('保存中…');
+  const now = new Date().toISOString();
+  const rows = buildFC().features.map(f => ({
+    id: f.properties.id,
+    name: f.properties.name,
+    color: f.properties.color,
+    geometry: f.geometry,
+    updated_by: user.id,
+    updated_at: now
+  }));
+  const currentIds = new Set(rows.map(r => r.id));
+  const removed = [...knownIds].filter(id => !currentIds.has(id));
+  if (removed.length) {
+    const { error } = await sb.from('borders').delete().in('id', removed);
+    if (error) throw error;
+  }
+  if (rows.length) {
+    const { error } = await sb.from('borders').upsert(rows);
+    if (error) throw error;
+  }
+  knownIds = currentIds;
+  setStatus('保存しました ' + new Date().toLocaleTimeString('ja-JP'));
+}
+async function loadFromServer() {
+  if (!sb) return;
+  setStatus('読み込み中…');
+  const { data, error } = await sb.from('borders').select('*').order('updated_at');
+  if (error) { setStatus('読み込みに失敗: ' + error.message, true); return; }
+  borders.clearLayers();
+  selected = null;
+  importFC({
+    type: 'FeatureCollection',
+    features: data.map(r => ({
+      type: 'Feature',
+      properties: { id: r.id, name: r.name, color: r.color },
+      geometry: r.geometry
+    }))
+  });
+  knownIds = new Set(data.map(r => r.id));
+  setStatus(`${data.length}件を読み込みました`);
+}
+window.addEventListener('beforeunload', e => {
+  if (persistTimer) { e.preventDefault(); e.returnValue = ''; }   // 未保存の変更があるとき警告
+});
+
+/* ===== 描画ツール(Leaflet-Geoman。管理者にだけ表示) ===== */
+const PM_OPTS = {
+  position: 'topleft',
+  drawMarker: false, drawCircleMarker: false, drawCircle: false, drawText: false,
+  cutPolygon: false, rotateMode: false
+};
+map.pm.setLang('ja');
+map.pm.setGlobalOptions({ snappable: true, snapDistance: 15 });
+
+map.on('pm:create', e => {
+  const layer = e.layer;
+  if (document.getElementById('snapOnCreate').checked) snapLayer(layer);
+  registerLayer(layer);
+  persist();
+  renderList();
+  select(layer);
+});
+map.on('pm:remove', e => {
+  borders.removeLayer(e.layer);
+  if (selected === e.layer) selected = null;
+  persist(); renderList();
+});
+
+/* ===== ログイン ===== */
+const authStatusEl = document.getElementById('authStatus');
+const loginForm = document.getElementById('loginForm');
+const btnLogout = document.getElementById('btnLogout');
+const optsEl = document.getElementById('opts');
+const btnImport = document.getElementById('btnImport');
+const btnClear = document.getElementById('btnClear');
+
+function updateAuthUI() {
+  loginForm.hidden = !!user || !sb;
+  btnLogout.hidden = !user;
+  optsEl.hidden = !canEdit;
+  btnImport.hidden = !canEdit;
+  btnClear.hidden = !canEdit;
+  if (!sb) authStatusEl.textContent = 'Supabase未設定(index.htmlの設定を確認してください)';
+  else if (!user) authStatusEl.textContent = '閲覧のみ(国王はパスワードでログインしてください)';
+  else if (canEdit) authStatusEl.textContent = '国王としてログイン中(編集できます)';
+  else authStatusEl.textContent = 'ログイン中ですが、編集権限がありません';
+
+  if (canEdit && !controlsShown) { map.pm.addControls(PM_OPTS); controlsShown = true; }
+  if (!canEdit && controlsShown) {
+    try { map.pm.disableDraw(); map.pm.disableGlobalEditMode(); } catch (e) { /* 無視 */ }
+    map.pm.removeControls();
+    controlsShown = false;
+  }
+  renderList();
+}
+
+let authReady = false;
+async function applySession(session) {
+  const nextUser = session ? session.user : null;
+  let nextCanEdit = false;
+  if (nextUser) {
+    const { data, error } = await sb.from('editors').select('user_id').eq('user_id', nextUser.id).maybeSingle();
+    if (error) console.error(error);
+    nextCanEdit = !!data;
+  }
+  // トークン更新などで同じ状態が何度も通知されるので、変化がなければ何もしない
+  // (編集中の入力欄が作り直されるのを防ぐ)
+  const changed = (user ? user.id : null) !== (nextUser ? nextUser.id : null) || canEdit !== nextCanEdit;
+  const justLoggedIn = !user && nextUser;
+  user = nextUser;
+  canEdit = nextCanEdit;
+  if (changed || !authReady) { authReady = true; updateAuthUI(); }
+  if (justLoggedIn && canEdit) loadFromServer();   // 他の管理者の変更を取り込んでから編集を始める
+}
+
+loginForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  setStatus('ログイン中…');
+  const { error } = await sb.auth.signInWithPassword({
+    email: ADMIN_EMAIL,
+    password: document.getElementById('password').value
+  });
+  if (error) { setStatus('ログインに失敗しました(パスワードを確認してください)', true); return; }
+  document.getElementById('password').value = '';
+  setStatus('');
+});
+btnLogout.addEventListener('click', async () => {
+  await flushNow();
+  await sb.auth.signOut();
+});
+
+/* ===== ボタン ===== */
+document.getElementById('btnReload').addEventListener('click', async () => {
+  await flushNow();
+  await loadFromServer();
+});
+document.getElementById('btnExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(buildFC(), null, 2)], { type: 'application/json' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: 'borders.geojson' });
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+const fileInput = document.getElementById('fileInput');
+btnImport.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  try {
+    importFC(JSON.parse(await file.text()), true);
+    persist();
+  } catch (e) {
+    alert('読み込みに失敗しました: ' + e.message);
+  }
+  fileInput.value = '';
+});
+btnClear.addEventListener('click', () => {
+  if (!confirm('すべての国境を削除しますか?(サーバーのデータも消えます)')) return;
+  borders.clearLayers();
+  selected = null;
+  persist(); renderList();
+});
+
+/* ===== 起動 ===== */
+if (sb) {
+  loadFromServer();
+  // ログイン状態の変化を監視(起動時にも1回呼ばれる)。コールバック内では直接awaitせず setTimeout で逃がす
+  sb.auth.onAuthStateChange((event, session) => { setTimeout(() => applySession(session), 0); });
+} else {
+  updateAuthUI();
+}
+</script>
+</body>
+</html>
