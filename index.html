@@ -52,6 +52,14 @@
   .bname { background: none; border: none; box-shadow: none; color: #fff; font-weight: 700;
             text-shadow: 0 0 3px #000, 0 0 3px #000; }
   .leaflet-tooltip.bname::before { display: none; }
+  .bname { text-align: center; }
+  .blabel { display: flex; flex-direction: column; align-items: center; }
+  /* 国旗の表示サイズはここで調整(height を変える。width:auto で縦横比は保たれる) */
+  .bflag { display: block; height: 32px; width: auto; max-width: 64px; object-fit: contain; margin-bottom: 2px;
+           filter: drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+  /* サイドバーの国旗のプレビュー */
+  .flag-thumb { height: 28px; max-width: 48px; object-fit: contain; border: 1px solid #555; border-radius: 3px; background: #1b1b1f; }
+  .flag-none { font-size: 12px; color: #888; }
   @media (max-width: 700px) {
   #app { flex-direction: column; height: 100%; height: 100dvh; }
   #map { flex: 0 0 60%; min-height: 200px; }          /* 地図は画面の45%に固定 */
@@ -218,6 +226,67 @@ function styleLayer(layer) {
   }
 }
 
+/* ===== 国旗 ===== */
+const FLAG_MAX = 256;   // 保存する国旗の大きさ(長辺のピクセル数)。画面での表示サイズは CSS の .bflag で決まる
+
+// データベースの値をそのまま <img src> に使うので、画像のデータURLだけを通す
+function isSafeFlag(s) {
+  return typeof s === 'string' && s.length < 300000 &&
+         /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s);
+}
+
+// 選んだ画像ファイルを、長辺 FLAG_MAX px 以下に縮小して、データURL(文字列)にする
+async function fileToFlag(file) {
+  if (!file.type || !file.type.startsWith('image/')) throw new Error('画像ファイルを選んでください');
+  if (file.size > 10 * 1024 * 1024) throw new Error('画像が大きすぎます(10MBまで)');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    try { await img.decode(); } catch (e) { throw new Error('画像を読み込めませんでした'); }
+    const w0 = img.naturalWidth, h0 = img.naturalHeight;
+    if (!w0 || !h0) throw new Error('画像を読み込めませんでした');
+    const k = Math.min(1, FLAG_MAX / Math.max(w0, h0));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w0 * k));
+    c.height = Math.max(1, Math.round(h0 * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/webp', 0.9);   // 非対応のブラウザではPNGになる
+    if (!isSafeFlag(data)) throw new Error('画像のデータが大きすぎます。小さい画像を選んでください');
+    return data;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// 国境の中央に出すラベル(国旗 + 国名)。国旗が上、国名が下
+function makeLabel(layer) {
+  const box = el('div', { className: 'blabel' });
+  const img = el('img', { className: 'bflag', alt: '' });
+  const txt = el('div');
+  // 画像の読み込みが終わってから大きさが決まるので、終わったらラベルの位置を置き直す
+  img.addEventListener('load', () => { const t = layer.getTooltip(); if (t) t.update(); });
+  box.appendChild(img);
+  box.appendChild(txt);
+  layer._label = { img, txt };
+  updateLabel(layer);
+  return box;
+}
+function updateLabel(layer) {
+  const p = layer.feature.properties, parts = layer._label;
+  if (!parts) return;
+  parts.txt.textContent = p.name;
+  if (isSafeFlag(p.flag)) {
+    if (parts.img.getAttribute('src') !== p.flag) parts.img.src = p.flag;
+    parts.img.hidden = false;
+  } else {
+    parts.img.removeAttribute('src');
+    parts.img.hidden = true;
+  }
+  const t = layer.getTooltip();
+  if (t) t.update();
+}
+
 function movelavel(layer){
   const t = layer.getTooltip && layer.getTooltip();
   if (t &&layer.getCenter) t.setLatLng(layer.getCenter());
@@ -230,7 +299,7 @@ function registerLayer(layer) {
   if (!p.name) p.name = `国${borders.getLayers().length + 1}`;
   if (!p.color) p.color = PALETTE[borders.getLayers().length % PALETTE.length];
   styleLayer(layer);
-  layer.bindTooltip(p.name, { permanent: true, direction: 'center', className: 'bname' });
+  layer.bindTooltip(makeLabel(layer), { permanent: true, direction: 'center', className: 'bname' });
   layer.on('click', () => select(layer));
   layer.on('pm:edit pm:dragend', () => { persist(); renderList(); });
   layer.on('pm:drag pm:markerdrag pm:vertexadded pm:vertexremoved pm:edit pm:dragend', () => { movelavel(layer); });
@@ -288,7 +357,40 @@ function renderList() {
     const color = el('input', { type: 'color', value: p.color, disabled: !canEdit });
     color.addEventListener('input', () => { p.color = color.value; styleLayer(layer); persist(); });
     const name = el('input', { type: 'text', value: p.name, disabled: !canEdit });
-    name.addEventListener('input', () => { p.name = name.value; layer.setTooltipContent(p.name); persist(); });
+    name.addEventListener('input', () => { p.name = name.value; updateLabel(layer); persist(); });
+
+    // 国旗の行(プレビュー + 選択ボタン。ボタンは管理者だけ)
+    const flagKids = [];
+    if (isSafeFlag(p.flag)) flagKids.push(el('img', { className: 'flag-thumb', src: p.flag, alt: '国旗' }));
+    else flagKids.push(el('span', { className: 'flag-none', textContent: '国旗なし' }));
+    if (canEdit) {
+      const fileIn = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+      fileIn.addEventListener('click', e => e.stopPropagation());
+      fileIn.addEventListener('change', async () => {
+        const f = fileIn.files[0];
+        fileIn.value = '';
+        if (!f) return;
+        try {
+          p.flag = await fileToFlag(f);
+          updateLabel(layer); persist(); renderList();
+        } catch (err) {
+          alert('国旗を設定できませんでした: ' + (err.message || err));
+        }
+      });
+      const btnFlag = el('button', { textContent: p.flag ? '国旗を変更' : '国旗を選ぶ' });
+      btnFlag.addEventListener('click', e => { e.stopPropagation(); fileIn.click(); });
+      flagKids.push(btnFlag, fileIn);
+      if (p.flag) {
+        const btnFlagDel = el('button', { textContent: '消す', className: 'danger' });
+        btnFlagDel.addEventListener('click', e => {
+          e.stopPropagation();
+          p.flag = null;
+          updateLabel(layer); persist(); renderList();
+        });
+        flagKids.push(btnFlagDel);
+      }
+    }
+    const flagRow = el('div', { className: 'row' }, flagKids);
 
     const btnGo = el('button', { textContent: '移動' });
     btnGo.addEventListener('click', e => { e.stopPropagation(); map.fitBounds(layer.getBounds(), { padding: [40, 40] }); });
@@ -310,6 +412,7 @@ function renderList() {
 
     const item = el('div', { className: 'item' + (layer === selected ? ' active' : '') }, [
       el('div', { className: 'row' }, [color, name]),
+      flagRow,
       el('div', { className: 'meta', textContent: measure(layer) }),
       el('div', { className: 'row' }, buttons)
     ]);
@@ -381,6 +484,7 @@ async function syncToSupabase() {
     id: f.properties.id,
     name: f.properties.name,
     color: f.properties.color,
+    flag: f.properties.flag || null,
     geometry: f.geometry,
     updated_by: user.id,
     updated_at: now
@@ -409,7 +513,7 @@ async function loadFromServer() {
     type: 'FeatureCollection',
     features: data.map(r => ({
       type: 'Feature',
-      properties: { id: r.id, name: r.name, color: r.color },
+      properties: { id: r.id, name: r.name, color: r.color, flag: r.flag },
       geometry: r.geometry
     }))
   });
