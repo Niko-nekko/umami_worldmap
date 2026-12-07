@@ -44,6 +44,7 @@
   .more[open] summary { border-radius: 6px 6px 0 0; }
   .more > :not(summary) { margin-top: 8px; }
   #how { font-size: 13px; line-height: 1.6; overflow-y: auto; max-height: 150px;}
+  #how h2 { font-size: 14px; margin: 4px 12px 4px; }
   #foot { padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid #111; }
   #credit { padding: 8px 12px; font-size: 11px; color: #bbb; border-top: 1px solid #111; line-height: 1.6; }
   .small { padding: 8px 12px; margin-top: 4px; font-size: 11px; color: #888; }
@@ -88,18 +89,28 @@
       <div id="saveStatus"></div>
     </div>
     </details>
-    <details class="more"><summary>使い方</summary>
+    <details class="more"><summary>使い方/仕様(長いよ)</summary>
       <div id="how">
+          <h2>#使い方</h2>
         <div class="small">
+          ・使いながら理解するのが早いです。<br>
           ・国境を描くには、パスワードを入力してログインしてください<br>
           ・左上の＋ボタンーボタンで拡大縮小(スワイプでもおけ)<br>
           ・左のツールから、国境を描く(ポリゴン/ライン)・移動・削除ができます。<br>
-          ・マップサイズは 8192×8192ブロック(512チャンク)です。<br>
           ・別々の範囲の結合機能はまだありません。1つの国境は1つの範囲で描いてください。<br>
           ・国境の形は、ポリゴン(閉じた多角形)とライン(閉じない線)の2種類です。<br>
           ・国名はリストの名前をクリックして編集。<br>
           ・国旗はリストの「国旗を選ぶ」ボタンで設定。<br>
           ・国境の色はリストの国名の横の色のついた四角をクリックして変更。<br>
+          ・座標/チャンク/ネザー座標は、マップ上のカーソルの位置です。(スマホなどはタップした位置)<br>
+        </div>
+          <h2>#仕様</h2>
+        <div class="small">
+          ・スマホ対応してますが、PCのほうが操作しやすいです。<br>
+          ・ワールドで読み込まれたチャンクが表示されます。<br>
+          ・ワールドで作られた建造物も表示されます。(上から)<br>
+          ・マップサイズは 8192×8192ブロック(512チャンク)です。<br>
+          ・更新頻度は1か月に1回程度です。(不定期)<br>
           ・わからないこと、バグがあればにしねこまで<br>
         </div>
       </div>
