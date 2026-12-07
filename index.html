@@ -220,7 +220,7 @@ function styleLayer(layer) {
   const c = layer.feature.properties.color;
   const weight = layer === selected ? 5 : 3;
   if (layer instanceof L.Polygon) {
-    layer.setStyle({ color: c, weight, fillColor: c, fillOpacity: 0.2 });
+    layer.setStyle({ color: c, weight, fillColor: c, fillOpacity: 0.1 });
   } else {
     layer.setStyle({ color: c, weight });
   }
