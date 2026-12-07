@@ -12,7 +12,7 @@
   html, body { height: 100%; margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif; background: #1b1b1f; }
   #app { display: flex; height: 100%; }
   #map { flex: 1; background: #1b1b1f; }
-  #side { width: 300px; background: #25252b; color: #eee; display: flex; flex-direction: column; border-left: 1px solid #000; }
+  #side { width: 300px; background: #25252b; color: #eee; display: flex; flex-direction: column; border-left: 1px solid #000; overflow-y: auto; max-height: 100%; }
   #side h1 { font-size: 16px; margin: 0; padding: 12px; border-bottom: 1px solid #111; }
   #auth { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #111; }
   #auth input { width: 100%; padding: 4px; margin-bottom: 6px; background: #1b1b1f; color: #fff; border: 1px solid #555; border-radius: 4px; }
@@ -43,7 +43,7 @@
   .more summary:hover { background: #3a3a44; }
   .more[open] summary { border-radius: 6px 6px 0 0; }
   .more > :not(summary) { margin-top: 8px; }
-  #how { font-size: 13px; line-height: 1.6; overflow-y: auto; max-height: 150px;}
+  #how { font-size: 13px; line-height: 1.6; }
   #how h2 { font-size: 14px; margin: 4px 12px 4px; }
   #foot { padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid #111; }
   #credit { padding: 8px 12px; font-size: 11px; color: #bbb; border-top: 1px solid #111; line-height: 1.6; }
@@ -106,7 +106,7 @@
         </div>
           <h2>#仕様</h2>
         <div class="small">
-          ・スマホ対応してますが、PCのほうが操作しやすいです。<br>
+          ・PCのほうが操作しやすいかも？<br>
           ・ワールドで読み込まれたチャンクが表示されます。<br>
           ・ワールドで作られた建造物も表示されます。(上から)<br>
           ・マップサイズは 8192×8192ブロック(512チャンク)です。<br>
