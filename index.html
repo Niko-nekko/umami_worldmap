@@ -232,7 +232,7 @@ const FLAG_MAX = 256;   // 保存する国旗の大きさ(長辺のピクセル�
 // データベースの値をそのまま <img src> に使うので、画像のデータURLだけを通す
 function isSafeFlag(s) {
   return typeof s === 'string' && s.length < 300000 &&
-         /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s);
+          /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s);
 }
 
 // 選んだ画像ファイルを、長辺 FLAG_MAX px 以下に縮小して、データURL(文字列)にする
