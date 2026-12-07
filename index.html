@@ -89,7 +89,7 @@
       <button id="btnImport" hidden>JSON読み込み</button>
       <button id="btnClear" class="danger" hidden>全削除</button>
       <div id="credit">
-        <div>製作者:にしねこ,cloudさん mail:nishineko58@gmail.com</div>
+        <div>製作者:にしねこ,cloudさん mail:</div>
         <div class="small">
           地図画像: <a href="https://unmined.net/" target="_blank" rel="noopener">uNmINeD</a> で生成。
           非公式のファンサイトです。MinecraftはMojang / Microsoftの商標で、本サイトはその公式とは無関係です。AIを使用しています。
@@ -218,6 +218,11 @@ function styleLayer(layer) {
   }
 }
 
+function movelavel(layer){
+  const t = layer.getTooltip && layer.getTooltip();
+  if (t &&layer.getCenter) t.setLatLng(layer.getCenter());
+}
+
 function registerLayer(layer) {
   if (!layer.feature) layer.feature = { type: 'Feature', properties: {} };
   const p = layer.feature.properties = layer.feature.properties || {};
@@ -228,6 +233,7 @@ function registerLayer(layer) {
   layer.bindTooltip(p.name, { permanent: true, direction: 'center', className: 'bname' });
   layer.on('click', () => select(layer));
   layer.on('pm:edit pm:dragend', () => { persist(); renderList(); });
+  layer.on('pm:drag pm:markerdrag pm:vertexadded pm:vertexremoved pm:edit pm:dragend', () => { movelavel(layer); });
   borders.addLayer(layer);
 }
 
@@ -246,6 +252,7 @@ function snapLL(x) {
 }
 function snapLayer(layer) {
   layer.setLatLngs(snapLL(layer.getLatLngs()));
+  movelavel(layer);
   if (layer.pm && layer.pm.enabled()) { layer.pm.disable(); layer.pm.enable(); }
 }
 
