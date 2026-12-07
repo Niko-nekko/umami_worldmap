@@ -11,7 +11,9 @@
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif; background: #1b1b1f; }
   #app { display: flex; height: 100%; }
-  #map { flex: 1; background: #1b1b1f; }
+  #map { flex: 1; background: #1b1b1f; position: relative; }
+  #sideToggle { position: absolute; top: 10px; right: 10px; z-index: 1000; padding: 8px 12px; font-size: 13px;background: rgba(37,37,43,.92); color: #fff; border: 1px solid #555; border-radius: 6px; }
+  #app.collapsed #side { display: none; }
   #side { width: 300px; background: #25252b; color: #eee; display: flex; flex-direction: column; border-left: 1px solid #000; overflow-y: auto; max-height: 100%; }
   #side h1 { font-size: 16px; margin: 0; padding: 12px; border-bottom: 1px solid #111; }
   #auth { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #111; }
@@ -68,6 +70,7 @@
   #side { width: 100%; flex: 1 1 0; min-height: 0; overflow-y: auto; }   /* サイドバー全体を縦にスクロール */
   #side > * { flex-shrink: 0; }                        /* 中身が潰れないようにする */
   .list { flex: none; overflow: visible; min-height: 140px; }   /* リストは中身の高さのまま */
+  #app.collapsed #map { flex: 1 1 100%; }
   }
 </style>
 </head>
@@ -75,6 +78,7 @@
 <div id="app">
   <div id="map">
     <div id="coords">X: -, Z: -</div>
+    <button id="sideToggle" type="button">▶ 閉じる</button> 
   </div>
   <div id="side">
     <h1>国家一覧</h1>
@@ -669,6 +673,28 @@ btnClear.addEventListener('click', () => {
   selected = null;
   persist(); renderList();
 });
+
+/* ===== サイドバーの開閉(PCは横、スマホは下) ===== */
+const appEl = document.getElementById('app');
+const sideToggle = document.getElementById('sideToggle');
+const mobileQuery = window.matchMedia('(max-width: 700px)');
+
+function updateToggleLabel() {
+  const closed = appEl.classList.contains('collapsed');
+  sideToggle.textContent = closed
+    ? (mobileQuery.matches ? '▲ 一覧を開く' : '◀ 一覧を開く')
+    : (mobileQuery.matches ? '▼ 閉じる' : '▶ 閉じる');
+  sideToggle.setAttribute('aria-expanded', String(!closed));
+}
+L.DomEvent.disableClickPropagation(sideToggle);   // ボタンを押したとき、下の地図が反応しないようにする
+sideToggle.addEventListener('click', () => {
+  appEl.classList.toggle('collapsed');
+  updateToggleLabel();
+  map.invalidateSize();                           // 地図の大きさが変わったことをLeafletに伝える(必須)
+});
+mobileQuery.addEventListener('change', () => { updateToggleLabel(); map.invalidateSize(); });
+updateToggleLabel();
+
 
 /* ===== 起動 ===== */
 if (sb) {
