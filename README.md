@@ -1,4 +1,4 @@
-# Minecraft Realmsサーバー「マイクラの味」のワールドマップです
+# Minecraft Realmsサーバー「マイクラの味」のワールドマップ
 -詳細<br>
 　2Dマップです<br>
 
