@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>マイクラの味世界地図(統合版)</title>
+<link rel="icon" href="favicon.ico" sizes="32x32" type="image/x-icon">
+<link rel="icon" href="umami_icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="umami_apple_icon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
 <style>
@@ -13,6 +16,9 @@
   #app { display: flex; height: 100%; }
   #map { flex: 1; background: #1b1b1f; position: relative; }
   #sideToggle { position: absolute; top: 10px; right: 10px; z-index: 1000; padding: 8px 12px; font-size: 13px;background: rgba(37,37,43,.92); color: #fff; border: 1px solid #555; border-radius: 6px; }
+  #vertexToggle { position: absolute; top: 54px; right: 10px; z-index: 1000; padding: 8px 12px; font-size: 13px;
+                  background: rgba(37,37,43,.92); color: #fff; border: 1px solid #555; border-radius: 6px; }
+  #vertexToggle.on { background: #c0392b; border-color: #fff; }
   #app.collapsed #side { display: none; }
   #side { width: 300px; background: #25252b; color: #eee; display: flex; flex-direction: column; border-left: 1px solid #000; overflow-y: auto; max-height: 100%; }
   #side h1 { font-size: 16px; margin: 0; padding: 12px; border-bottom: 1px solid #111; }
@@ -78,7 +84,8 @@
 <div id="app">
   <div id="map">
     <div id="coords">X: -, Z: -</div>
-    <button id="sideToggle" type="button">▶ 閉じる</button> 
+    <button id="sideToggle" type="button">▶ 閉じる</button>
+    <button id="vertexToggle" type="button" hidden>✂ 角を消す</button> 
   </div>
   <div id="side">
     <h1>国家一覧</h1>
@@ -103,7 +110,8 @@
           ・左のツールから、国境を描く(ポリゴン/ライン)・移動・削除ができます。<br>
           ・別々の範囲の結合機能はまだありません。1つの国境は1つの範囲で描いてください。<br>
           ・国境の形は、ポリゴン(閉じた多角形)とライン(閉じない線)の2種類です。<br>
-          ・国名はリストの名前をクリックして編集。<br>
+          ・角を減らすには、地図の右上の「✂ 角を消す」を押し、消したい角(赤い丸)をタップ。もう一度押すと終了します。(PCは編集モードで角を右クリックしても消せます)<br>
+        ・国名はリストの名前をクリックして編集。<br>
           ・国旗はリストの「国旗を選ぶ」ボタンで設定。<br>
           ・国境の色はリストの国名の横の色のついた四角をクリックして変更。<br>
           ・座標/チャンク/ネザー座標は、マップ上のカーソルの位置です。(スマホなどはタップした位置)<br>
@@ -129,7 +137,7 @@
       <button id="btnImport" hidden>JSON読み込み</button>
       <button id="btnClear" class="danger" hidden>全削除</button>
       <div id="credit">
-        <div>製作者:にしねこ,cloudさん mail:shiganiki69@gamil.com</div>
+        <div>製作者:にしねこ,cloudさん mail:shiganiki69@gmail.com</div>
         <div class="small">
           作るの楽しかった。<br>
           地図画像: <a href="https://unmined.net/" target="_blank" rel="noopener">uNmINeD</a> で生成。
@@ -453,6 +461,7 @@ function renderList() {
     item.addEventListener('click', () => select(layer));
     listEl.appendChild(item);
   });
+  if (vertexMode) showVertexMarkers();   // 角を消すモード中は、マーカーも最新の形に合わせる
 }
 
 /* ===== GeoJSON変換(座標は [X, Z] ブロック) ===== */
@@ -594,6 +603,8 @@ function updateAuthUI() {
   optsEl.hidden = !canEdit;
   btnImport.hidden = !canEdit;
   btnClear.hidden = !canEdit;
+  btnVertex.hidden = !canEdit;
+  if (!canEdit) setVertexMode(false);
   if (!sb) authStatusEl.textContent = 'Supabase未設定(index.htmlの設定を確認してください)';
   else if (!user) authStatusEl.textContent = '閲覧のみ(国王はパスワードでログインしてください)';
   else if (canEdit) authStatusEl.textContent = '国王としてログイン中(編集できます)';
@@ -694,6 +705,67 @@ sideToggle.addEventListener('click', () => {
 });
 mobileQuery.addEventListener('change', () => { updateToggleLabel(); map.invalidateSize(); });
 updateToggleLabel();
+
+
+/* ===== 角を減らす(角をタップして消すモード。スマホでも使える) ===== */
+const vertexLayer = L.layerGroup().addTo(map);
+const btnVertex = document.getElementById('vertexToggle');
+let vertexMode = false;
+
+// 国境の「角」の座標の配列(多角形は外側の輪)
+function vertexRing(layer) {
+  const ll = layer.getLatLngs();
+  return layer instanceof L.Polygon ? ll[0] : ll;
+}
+
+function removeVertex(layer, idx) {
+  const isPoly = layer instanceof L.Polygon;
+  const ring = vertexRing(layer).slice();
+  if (ring.length <= (isPoly ? 3 : 2)) {
+    alert(isPoly ? '多角形は、角を3つより少なくできません。' : 'ラインは、点を2つより少なくできません。');
+    return;
+  }
+  ring.splice(idx, 1);
+  layer.setLatLngs(isPoly ? [ring].concat(layer.getLatLngs().slice(1)) : ring);
+  movelavel(layer);      // 国名・国旗のラベルを、新しい形の中心に置き直す
+  persist();
+  renderList();          // 面積の表示を更新し、角のマーカーも作り直す
+}
+
+function showVertexMarkers() {
+  vertexLayer.clearLayers();
+  if (!vertexMode) return;
+  const radius = mobileQuery.matches ? 11 : 7;      // スマホは指で押しやすい大きさにする
+  borders.eachLayer(layer => {
+    vertexRing(layer).forEach((ll, i) => {
+      const m = L.circleMarker(ll, {
+        radius, color: '#fff', weight: 2, fillColor: '#e74c3c', fillOpacity: 1,
+        bubblingMouseEvents: false                  // タップを、下の地図や国境に伝えない
+      });
+      m.on('click', () => removeVertex(layer, i));
+      vertexLayer.addLayer(m);
+    });
+  });
+}
+
+function setVertexMode(on) {
+  vertexMode = !!on && canEdit;
+  if (vertexMode) {                                 // 描画・編集など、ほかの操作は止める
+    try {
+      map.pm.disableDraw(); map.pm.disableGlobalEditMode();
+      map.pm.disableGlobalDragMode(); map.pm.disableGlobalRemovalMode();
+    } catch (e) { /* 無視 */ }
+  }
+  btnVertex.textContent = vertexMode ? '✂ 角を消す:ON(押すと終了)' : '✂ 角を消す';
+  btnVertex.classList.toggle('on', vertexMode);
+  showVertexMarkers();
+}
+L.DomEvent.disableClickPropagation(btnVertex);
+btnVertex.addEventListener('click', () => setVertexMode(!vertexMode));
+// Geomanのほかの操作を始めたら、このモードは終了する
+['pm:globaleditmodetoggled', 'pm:globaldragmodetoggled', 'pm:globalremovalmodetoggled'].forEach(ev =>
+  map.on(ev, e => { if (e.enabled && vertexMode) setVertexMode(false); }));
+map.on('pm:drawstart', () => { if (vertexMode) setVertexMode(false); });
 
 
 /* ===== 起動 ===== */
