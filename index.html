@@ -65,10 +65,12 @@
   #credit a { color: #9ab; }
   #coords { position: absolute; left: 10px; bottom: 10px; z-index: 1000; background: rgba(0,0,0,.7); color: #fff;
             padding: 4px 8px; border-radius: 4px; font: 12px/1.4 monospace; pointer-events: none; }
+  #viewOpts { display:inline-block; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #111; }
   .bname { background: none; border: none; box-shadow: none; color: #fff; font-weight: 700;
             text-shadow: 0 0 3px #000, 0 0 3px #000; }
   .leaflet-tooltip.bname::before { display: none; }
   .bname { text-align: center; }
+  #map.hide-labels .leaflet-tooltip.bname { visibility: hidden !important; }
   .blabel { display: flex; flex-direction: column; align-items: center; }
   /* 国旗の表示サイズはここで調整(height を変える。width:auto で縦横比は保たれる) */
   .bflag { display: block; height: 32px; width: auto; max-width: 64px; object-fit: contain; margin-bottom: 2px;
@@ -133,6 +135,10 @@
         </div>
       </div>
     </details>
+    <div id="viewOpts">
+      <label><input type="checkbox" id="gridToggle" checked> グリッド線を表示</label>
+      <label><input type="checkbox" id="labelToggle" checked> 国名・国旗を表示</label>
+    </div>
     <div id="opts" hidden>
       <label><input type="checkbox" id="snapOnCreate" checked> 作成時に国境をチャンク境界に合わせる</label>
     </div>
@@ -230,7 +236,7 @@ const ChunkGrid = L.GridLayer.extend({
     return tile;
   }
 });
-new ChunkGrid({ tileSize: 256, minZoom: MIN_ZOOM, maxZoom: 3, pane: 'overlayPane' }).addTo(map);
+const gridLayer = new ChunkGrid({ tileSize: 256, minZoom: MIN_ZOOM, maxZoom: 3, pane: 'overlayPane' }).addTo(map);
 
 /* ===== カーソル座標表示 ===== */
 const coordsEl = document.getElementById('coords');
@@ -773,6 +779,28 @@ btnVertex.addEventListener('click', () => setVertexMode(!vertexMode));
   map.on(ev, e => { if (e.enabled && vertexMode) setVertexMode(false); }));
 map.on('pm:drawstart', () => { if (vertexMode) setVertexMode(false); });
 
+/* ===== グリッド線の表示/非表示 ===== */
+const gridToggle = document.getElementById('gridToggle');
+function setGrid(on) {
+  if (on) { gridLayer.addTo(map); gridLayer.bringToBack(); }   // 国境の下に戻す
+  else map.removeLayer(gridLayer);
+  try { localStorage.setItem('grid', on ? 'on' : 'off'); } catch (e) { /* 保存できなくても動く */ }
+}
+gridToggle.addEventListener('change', () => setGrid(gridToggle.checked));
+try {                                                           // 前回の設定を戻す(任意)
+  if (localStorage.getItem('grid') === 'off') { gridToggle.checked = false; setGrid(false); }
+} catch (e) { /* 無視 */ }
+
+/* ===== 国名・国旗の表示/非表示 ===== */
+const labelToggle = document.getElementById('labelToggle');
+function setLabels(on) {
+  map.getContainer().classList.toggle('hide-labels', !on);
+  try { localStorage.setItem('labels', on ? 'on' : 'off'); } catch (e) { /* 保存できなくても動く */ }
+}
+labelToggle.addEventListener('change', () => setLabels(labelToggle.checked));
+try {                                                           // 前回の設定を戻す(任意)
+  if (localStorage.getItem('labels') === 'off') { labelToggle.checked = false; setLabels(false); }
+} catch (e) { /* 無視 */ }
 
 /* ===== 起動 ===== */
 if (sb) {
