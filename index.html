@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja">
-<head prefix="og: https://ogp.me>
+<head prefix="og: https://ogp.me/ns#">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>マイクラの味世界地図(統合版)</title>
@@ -21,9 +21,10 @@
   html, body { height: 100%; margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif; background: #1b1b1f; }
   #app { display: flex; height: 100%; }
   #map { flex: 1; background: #1b1b1f; position: relative; }
-  #sideToggle { position: absolute; top: 10px; right: 10px; z-index: 1000; padding: 8px 12px; font-size: 13px;background: rgba(37,37,43,.92); color: #fff; border: 1px solid #555; border-radius: 6px; }
-  #vertexToggle { position: absolute; top: 54px; right: 10px; z-index: 1000; padding: 8px 12px; font-size: 13px;
-                  background: rgba(37,37,43,.92); color: #fff; border: 1px solid #555; border-radius: 6px; }
+  #sideToggle, #vertexToggle { position: absolute; right: 10px; z-index: 1000; padding: 8px 12px; font-size: 13px;
+                              background: rgba(37,37,43,.92); color: #fff; border: 1px solid #555; border-radius: 6px; }
+  #sideToggle { top: 10px; }
+  #vertexToggle { top: 54px; }
   #vertexToggle.on { background: #c0392b; border-color: #fff; }
   #app.collapsed #side { display: none; }
   #side { width: 300px; background: #25252b; color: #eee; display: flex; flex-direction: column; border-left: 1px solid #000; overflow-y: auto; max-height: 100%; }
@@ -66,10 +67,9 @@
   #coords { position: absolute; left: 10px; bottom: 10px; z-index: 1000; background: rgba(0,0,0,.7); color: #fff;
             padding: 4px 8px; border-radius: 4px; font: 12px/1.4 monospace; pointer-events: none; }
   #viewOpts { display:inline-block; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #111; }
-  .bname { background: none; border: none; box-shadow: none; color: #fff; font-weight: 700;
+  .bname { background: none; border: none; box-shadow: none; color: #fff; font-weight: 700; text-align: center;
             text-shadow: 0 0 3px #000, 0 0 3px #000; }
   .leaflet-tooltip.bname::before { display: none; }
-  .bname { text-align: center; }
   #map.hide-labels .leaflet-tooltip.bname { visibility: hidden !important; }
   .blabel { display: flex; flex-direction: column; align-items: center; }
   /* 国旗の表示サイズはここで調整(height を変える。width:auto で縦横比は保たれる) */
@@ -80,7 +80,7 @@
   .flag-none { font-size: 12px; color: #888; }
   @media (max-width: 700px) {
   #app { flex-direction: column; height: 100%; height: 100dvh; }
-  #map { flex: 0 0 60%; min-height: 200px; }          /* 地図は画面の45%に固定 */
+  #map { flex: 0 0 60%; min-height: 200px; }          /* 地図は画面の60%に固定 */
   #side { width: 100%; flex: 1 1 0; min-height: 0; overflow-y: auto; }   /* サイドバー全体を縦にスクロール */
   #side > * { flex-shrink: 0; }                        /* 中身が潰れないようにする */
   .list { flex: none; overflow: visible; min-height: 140px; }   /* リストは中身の高さのまま */
@@ -149,7 +149,7 @@
       <button id="btnImport" hidden>JSON読み込み</button>
       <button id="btnClear" class="danger" hidden>全削除</button>
       <div id="credit">
-        <div>製作者:にしねこ,cloudさん mail:shiganiki69@gmail.com</div>
+        <div>製作者:にしねこ,cloudさん mail:</div>
         <div class="small">
           作るの楽しかった。<br>
           地図画像: <a href="https://unmined.net/" target="_blank" rel="noopener">uNmINeD</a> で生成。
@@ -340,9 +340,9 @@ function updateLabel(layer) {
   if (t) t.update();
 }
 
-function movelavel(layer){
+function moveLabel(layer) {
   const t = layer.getTooltip && layer.getTooltip();
-  if (t &&layer.getCenter) t.setLatLng(layer.getCenter());
+  if (t && layer.getCenter) t.setLatLng(layer.getCenter());
 }
 
 function registerLayer(layer) {
@@ -355,7 +355,7 @@ function registerLayer(layer) {
   layer.bindTooltip(makeLabel(layer), { permanent: true, direction: 'center', className: 'bname' });
   layer.on('click', () => select(layer));
   layer.on('pm:edit pm:dragend', () => { persist(); renderList(); });
-  layer.on('pm:drag pm:markerdrag pm:vertexadded pm:vertexremoved pm:edit pm:dragend', () => { movelavel(layer); });
+  layer.on('pm:drag pm:markerdrag pm:vertexadded pm:vertexremoved pm:edit pm:dragend', () => { moveLabel(layer); });
   borders.addLayer(layer);
 }
 
@@ -370,11 +370,11 @@ function select(layer) {
 /* --- 吸着 --- */
 function snapLL(x) {
   if (Array.isArray(x)) return x.map(snapLL);
-  return L.latLng(Math.round(x.lat / CHUNK) * CHUNK + 0, Math.round(x.lng / CHUNK) * CHUNK + 0);
+  return L.latLng(Math.round(x.lat / CHUNK) * CHUNK, Math.round(x.lng / CHUNK) * CHUNK);
 }
 function snapLayer(layer) {
   layer.setLatLngs(snapLL(layer.getLatLngs()));
-  movelavel(layer);
+  moveLabel(layer);
   if (layer.pm && layer.pm.enabled()) { layer.pm.disable(); layer.pm.enable(); }
 }
 
@@ -479,7 +479,7 @@ function renderList() {
 /* ===== GeoJSON変換(座標は [X, Z] ブロック) ===== */
 function toBlockCoords(c) {
   // Leafletの [lng, lat] → [X, Z]
-  if (typeof c[0] === 'number') return [Math.round(c[0] * 100) / 100, Math.round(-c[1] * 100) / 100 + 0];
+  if (typeof c[0] === 'number') return [Math.round(c[0] * 100) / 100, Math.round(-c[1] * 100) / 100];
   return c.map(toBlockCoords);
 }
 function buildFC() {
@@ -739,7 +739,7 @@ function removeVertex(layer, idx) {
   }
   ring.splice(idx, 1);
   layer.setLatLngs(isPoly ? [ring].concat(layer.getLatLngs().slice(1)) : ring);
-  movelavel(layer);      // 国名・国旗のラベルを、新しい形の中心に置き直す
+  moveLabel(layer);      // 国名・国旗のラベルを、新しい形の中心に置き直す
   persist();
   renderList();          // 面積の表示を更新し、角のマーカーも作り直す
 }
@@ -779,28 +779,28 @@ btnVertex.addEventListener('click', () => setVertexMode(!vertexMode));
   map.on(ev, e => { if (e.enabled && vertexMode) setVertexMode(false); }));
 map.on('pm:drawstart', () => { if (vertexMode) setVertexMode(false); });
 
-/* ===== グリッド線の表示/非表示 ===== */
-const gridToggle = document.getElementById('gridToggle');
-function setGrid(on) {
-  if (on) { gridLayer.addTo(map); gridLayer.bringToBack(); }   // 国境の下に戻す
-  else map.removeLayer(gridLayer);
-  try { localStorage.setItem('grid', on ? 'on' : 'off'); } catch (e) { /* 保存できなくても動く */ }
+/* ===== 表示設定 ===== */
+function bindStoredToggle(id, key, apply) {
+  const toggle = document.getElementById(id);
+  const set = on => {
+    apply(on);
+    try { localStorage.setItem(key, on ? 'on' : 'off'); } catch (e) { /* 保存できなくても動く */ }
+  };
+  toggle.addEventListener('change', () => set(toggle.checked));
+  try {
+    const on = localStorage.getItem(key) !== 'off';
+    toggle.checked = on;
+    if (!on) apply(false);
+  } catch (e) { /* 保存できなくても動く */ }
 }
-gridToggle.addEventListener('change', () => setGrid(gridToggle.checked));
-try {                                                           // 前回の設定を戻す(任意)
-  if (localStorage.getItem('grid') === 'off') { gridToggle.checked = false; setGrid(false); }
-} catch (e) { /* 無視 */ }
 
-/* ===== 国名・国旗の表示/非表示 ===== */
-const labelToggle = document.getElementById('labelToggle');
-function setLabels(on) {
+bindStoredToggle('gridToggle', 'grid', on => {
+  if (on) { gridLayer.addTo(map); gridLayer.bringToBack(); }
+  else map.removeLayer(gridLayer);
+});
+bindStoredToggle('labelToggle', 'labels', on => {
   map.getContainer().classList.toggle('hide-labels', !on);
-  try { localStorage.setItem('labels', on ? 'on' : 'off'); } catch (e) { /* 保存できなくても動く */ }
-}
-labelToggle.addEventListener('change', () => setLabels(labelToggle.checked));
-try {                                                           // 前回の設定を戻す(任意)
-  if (localStorage.getItem('labels') === 'off') { labelToggle.checked = false; setLabels(false); }
-} catch (e) { /* 無視 */ }
+});
 
 /* ===== 起動 ===== */
 if (sb) {
