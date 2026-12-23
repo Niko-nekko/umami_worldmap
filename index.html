@@ -62,7 +62,7 @@
   #how h2 { font-size: 14px; margin: 4px 12px 4px; }
   #foot { padding: 8px; display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid #111; }
   #credit { padding: 8px 12px; font-size: 11px; color: #bbb; border-top: 1px solid #111; line-height: 1.6; }
-  .small { padding: 8px 12px; margin-top: 4px; font-size: 11px; color: #888; }
+  .small { padding: 4px 4px; margin-top: 2px; font-size: 11px; color: #888; }
   #credit a { color: #9ab; }
   #coords { position: absolute; left: 10px; bottom: 10px; z-index: 1000; background: rgba(0,0,0,.7); color: #fff;
             padding: 4px 8px; border-radius: 4px; font: 12px/1.4 monospace; pointer-events: none; }
@@ -86,6 +86,8 @@
   #map.label-mode { cursor: crosshair; }
   #map.label-mode .leaflet-interactive { cursor: crosshair; }
   #map.label-mode .icon-label { background-color: #f4a261; }
+  /* ラベルは、消しゴムモードのときだけタップできる(ほかの操作のじゃまをしない) */
+  #map:not(.erase-mode) .pdot, #map:not(.erase-mode) .leaflet-tooltip.pname { pointer-events: none !important; }
   .labels { margin-top: 8px; border-top: 1px solid #444; padding-top: 6px; }
   .labels summary { cursor: pointer; font-size: 12px; margin-bottom: 6px; user-select: none; }
   .labels-title { font-size: 12px; margin-bottom: 6px; }
@@ -133,7 +135,7 @@
         ・国名はリストの名前をクリックして編集。<br>
           ・国旗はリストの「国旗を選ぶ」ボタンで設定。<br>
           ・国境の色はリストの国名の横の色のついた四角をクリックして変更。<br>
-          ・街やランドマークのラベルは、左のツールの📍を押して地図をタップすると置けます(拡大時のみ)。名前の変更と削除はリストから。<br>
+          ・街やランドマークのラベルは、左のツールの📍を押して地図をタップすると置けます(拡大時のみ)。名前の変更はリストから。削除はリストの「削除」か、左の消しゴムでラベルをタップ。<br>
           ・座標/チャンク/ネザー座標は、マップ上のカーソルの位置です。(スマホなどはタップした位置)<br>
         </div>
           <h2>#仕様</h2>
@@ -149,7 +151,7 @@
     </details>
     <div id="viewOpts">
       <label><input type="checkbox" id="gridToggle" checked> グリッド線を表示</label>
-      <label><input type="checkbox" id="labelToggle" checked> 国名・国旗を表示</label>
+      <label><input type="checkbox" id="labelToggle" checked> 国名・国旗を表示</label><br>
       <label><input type="checkbox" id="placeToggle" checked> ラベルを表示</label>
     </div>
     <div id="opts" hidden>
@@ -164,9 +166,8 @@
       <div id="credit">
         <div>製作者:にしねこ,cloudさん mail:</div>
         <div class="small">
-          作るの楽しかった。<br>
           地図画像: <a href="https://unmined.net/" target="_blank" rel="noopener">uNmINeD</a> で生成。
-          非公式のファンサイトです。MinecraftはMojang / Microsoftの商標で、本サイトはその公式とは無関係です。AIを使用しています。
+          課題やらなきゃ。MinecraftはMojang / Microsoftの商標で、本サイトはその公式とは無関係です。AIを使用しています。
         </div>
       </div>
       <input type="file" id="fileInput" accept=".json,.geojson,application/json" hidden>
@@ -493,7 +494,7 @@ function renderList() {
   const orphans = labels.filter(label => !layers.some(layer => isInside(label, layer)));
   if (orphans.length) {
     listEl.appendChild(el('div', { className: 'item' }, [
-      el('div', { className: 'meta', textContent: '所属なし' }),
+      el('div', { className: 'meta', textContent: '味世界' }),
       labelList(NO_COUNTRY, orphans)
     ]));
   }
@@ -808,10 +809,11 @@ btnVertex.addEventListener('click', () => setVertexMode(!vertexMode));
     if (vertexMode) setVertexMode(false);
     setLabelMode(false);
   }));
+map.on('pm:globalremovalmodetoggled', e => map.getContainer().classList.toggle('erase-mode', e.enabled));
 map.on('pm:drawstart', () => { if (vertexMode) setVertexMode(false); setLabelMode(false); });
 
 /* ===== ラベル(街・ランドマーク) ===== */
-const LABEL_ZOOM = MIN_ZOOM + 4;      // 最小から5回拡大したズーム(= 1)以上で表示
+const LABEL_ZOOM = MIN_ZOOM + 3;      // 最小から3回拡大したズーム(= 1)以上で表示
 const NO_COUNTRY = 'none';            // 「所属なし」の開閉状態を覚えるためのキー
 let labels = [];                      // { id, name, x, z }
 let labelMode = false;
@@ -831,11 +833,14 @@ updateLabelVisibility();
 
 function addMarker(label) {
   const m = L.circleMarker([-label.z, label.x], {
-    radius: 4, color: '#000', weight: 2, fillColor: '#fff', fillOpacity: 1, pmIgnore: true, interactive: false
+    radius: 4, color: '#000', weight: 2, fillColor: '#fff', fillOpacity: 1, pmIgnore: true, className: 'pdot'
   });
   // textContent で入れるので、名前がHTMLとして実行されることはない
   m.bindTooltip(el('div', { textContent: label.name }),
-    { permanent: true, direction: 'top', offset: [0, -4], className: 'pname' });
+    { permanent: true, direction: 'top', offset: [0, 8], className: 'pname', interactive: true });   // 名前の文字もタップできる
+  m.on('click', () => {
+    if (canEdit && map.pm.globalRemovalModeEnabled()) deleteLabel(label);
+  });
   labelMarkers.set(label.id, m);
   labelLayer.addLayer(m);
 }
@@ -921,7 +926,7 @@ function saveName(id) {
   if (!pending) return;
   clearTimeout(pending.timer);
   nameTimers.delete(id);
-  const name = pending.label.name.trim() || '名称なし';
+  const name = pending.label.name.trim() || '所属なし';
   sendLabel(() => sb.from('labels').update({ name, updated_at: new Date().toISOString() }).eq('id', id));
 }
 function renameLabel(label, input) {
