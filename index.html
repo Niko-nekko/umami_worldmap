@@ -962,11 +962,10 @@ async function loadLabels() {
   redrawMarkers();
   renderList();
 }
-
 /* --- 設置ボタン(国境を描くツールの欄。ログインした国王にだけ表示される) --- */
 function setLabelMode(on) {
   on = !!on && canEdit;
-  if (on && map.getZoom() < LABEL_ZOOM) { alert('ラベルを置くには、地図をもっと拡大してください'); on = false; }
+  if (on && map.getZoom() < LABEL_ZOOM) map.setZoom(LABEL_ZOOM, { animate: true });
   if (on) {
     setVertexMode(false);
     try {
