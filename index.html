@@ -78,6 +78,17 @@
   /* サイドバーの国旗のプレビュー */
   .flag-thumb { height: 28px; max-width: 48px; object-fit: contain; border: 1px solid #555; border-radius: 3px; background: #1b1b1f; }
   .flag-none { font-size: 12px; color: #888; }
+  /* ラベル(街・ランドマーク) */
+  .leaflet-tooltip.pname { background: none; border: none; box-shadow: none; color: #fff; font-size: 12px;
+            text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .leaflet-tooltip.pname::before { display: none; }
+  .icon-label::after { content: '📍'; display: block; text-align: center; font-size: 16px; line-height: 30px; }
+  #map.label-mode { cursor: crosshair; }
+  #map.label-mode .leaflet-interactive { cursor: crosshair; }
+  #map.label-mode .icon-label { background-color: #f4a261; }
+  .labels { margin-top: 8px; border-top: 1px solid #444; padding-top: 6px; }
+  .labels summary { cursor: pointer; font-size: 12px; margin-bottom: 6px; user-select: none; }
+  .labels-title { font-size: 12px; margin-bottom: 6px; }
   @media (max-width: 700px) {
   #app { flex-direction: column; height: 100%; height: 100dvh; }
   #map { flex: 0 0 60%; min-height: 200px; }          /* 地図は画面の60%に固定 */
@@ -122,6 +133,7 @@
         ・国名はリストの名前をクリックして編集。<br>
           ・国旗はリストの「国旗を選ぶ」ボタンで設定。<br>
           ・国境の色はリストの国名の横の色のついた四角をクリックして変更。<br>
+          ・街やランドマークのラベルは、左のツールの📍を押して地図をタップすると置けます(拡大時のみ)。名前の変更と削除はリストから。<br>
           ・座標/チャンク/ネザー座標は、マップ上のカーソルの位置です。(スマホなどはタップした位置)<br>
         </div>
           <h2>#仕様</h2>
@@ -138,6 +150,7 @@
     <div id="viewOpts">
       <label><input type="checkbox" id="gridToggle" checked> グリッド線を表示</label>
       <label><input type="checkbox" id="labelToggle" checked> 国名・国旗を表示</label>
+      <label><input type="checkbox" id="placeToggle" checked> ラベルを表示</label>
     </div>
     <div id="opts" hidden>
       <label><input type="checkbox" id="snapOnCreate" checked> 作成時に国境をチャンク境界に合わせる</label>
@@ -145,9 +158,9 @@
     <div id="list" class="list"></div>
     <div id="foot">
       <button id="btnReload">最新を読み込む</button>
-      <button id="btnExport">JSON書き出し</button>
-      <button id="btnImport" hidden>JSON読み込み</button>
-      <button id="btnClear" class="danger" hidden>全削除</button>
+      <button id="btnExport">国境のJSON書き出し</button>
+      <button id="btnImport" hidden>国境のJSON読み込み</button>
+      <button id="btnClear" class="danger" hidden>国境を全削除</button>
       <div id="credit">
         <div>製作者:にしねこ,cloudさん mail:</div>
         <div class="small">
@@ -469,10 +482,21 @@ function renderList() {
       el('div', { className: 'meta', textContent: measure(layer) }),
       el('div', { className: 'row' }, buttons)
     ]);
+    const inside = labels.filter(label => isInside(label, layer));
+    if (inside.length) item.appendChild(labelList(p.id, inside));
     item._layer = layer;
     item.addEventListener('click', () => select(layer));
     listEl.appendChild(item);
   });
+  // どの国にも入らないラベル
+  const layers = borders.getLayers();
+  const orphans = labels.filter(label => !layers.some(layer => isInside(label, layer)));
+  if (orphans.length) {
+    listEl.appendChild(el('div', { className: 'item' }, [
+      el('div', { className: 'meta', textContent: '所属なし' }),
+      labelList(NO_COUNTRY, orphans)
+    ]));
+  }
   if (vertexMode) showVertexMarkers();   // 角を消すモード中は、マーカーも最新の形に合わせる
 }
 
@@ -527,6 +551,7 @@ function enqueueSync() {
   return syncQueue;
 }
 async function flushNow() {
+  await flushLabels();
   if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; await enqueueSync(); }
   else await syncQueue;
 }
@@ -573,9 +598,10 @@ async function loadFromServer() {
   });
   knownIds = new Set(data.map(r => r.id));
   setStatus(`${data.length}件を読み込みました`);
+  await loadLabels();
 }
 window.addEventListener('beforeunload', e => {
-  if (persistTimer) { e.preventDefault(); e.returnValue = ''; }   // 未保存の変更があるとき警告
+  if (persistTimer || nameTimers.size) { e.preventDefault(); e.returnValue = ''; }   // 未保存の変更があるとき警告
 });
 
 /* ===== 描画ツール(Leaflet-Geoman。管理者にだけ表示) ===== */
@@ -616,7 +642,7 @@ function updateAuthUI() {
   btnImport.hidden = !canEdit;
   btnClear.hidden = !canEdit;
   btnVertex.hidden = !canEdit;
-  if (!canEdit) setVertexMode(false);
+  if (!canEdit) { setVertexMode(false); setLabelMode(false); }
   if (!sb) authStatusEl.textContent = 'Supabase未設定(index.htmlの設定を確認してください)';
   else if (!user) authStatusEl.textContent = '閲覧のみ(国王はパスワードでログインしてください)';
   else if (canEdit) authStatusEl.textContent = '国王としてログイン中(編集できます)';
@@ -763,6 +789,7 @@ function showVertexMarkers() {
 function setVertexMode(on) {
   vertexMode = !!on && canEdit;
   if (vertexMode) {                                 // 描画・編集など、ほかの操作は止める
+    setLabelMode(false);
     try {
       map.pm.disableDraw(); map.pm.disableGlobalEditMode();
       map.pm.disableGlobalDragMode(); map.pm.disableGlobalRemovalMode();
@@ -776,8 +803,187 @@ L.DomEvent.disableClickPropagation(btnVertex);
 btnVertex.addEventListener('click', () => setVertexMode(!vertexMode));
 // Geomanのほかの操作を始めたら、このモードは終了する
 ['pm:globaleditmodetoggled', 'pm:globaldragmodetoggled', 'pm:globalremovalmodetoggled'].forEach(ev =>
-  map.on(ev, e => { if (e.enabled && vertexMode) setVertexMode(false); }));
-map.on('pm:drawstart', () => { if (vertexMode) setVertexMode(false); });
+  map.on(ev, e => {
+    if (!e.enabled) return;
+    if (vertexMode) setVertexMode(false);
+    setLabelMode(false);
+  }));
+map.on('pm:drawstart', () => { if (vertexMode) setVertexMode(false); setLabelMode(false); });
+
+/* ===== ラベル(街・ランドマーク) ===== */
+const LABEL_ZOOM = MIN_ZOOM + 4;      // 最小から5回拡大したズーム(= 1)以上で表示
+const NO_COUNTRY = 'none';            // 「所属なし」の開閉状態を覚えるためのキー
+let labels = [];                      // { id, name, x, z }
+let labelMode = false;
+let showLabels = true;                // 「ラベルを表示」のチェック
+const labelLayer = L.layerGroup();
+const labelMarkers = new Map();       // id → マーカー
+const openLists = new Set();          // 開いているリスト(国のid)
+const nameTimers = new Map();         // 名前の保存待ち id → { timer, label }
+let labelQueue = Promise.resolve();   // 追加・変更・削除を順番に送る
+
+function updateLabelVisibility() {
+  if (showLabels && map.getZoom() >= LABEL_ZOOM) labelLayer.addTo(map);
+  else map.removeLayer(labelLayer);
+}
+map.on('zoomend', updateLabelVisibility);
+updateLabelVisibility();
+
+function addMarker(label) {
+  const m = L.circleMarker([-label.z, label.x], {
+    radius: 4, color: '#000', weight: 2, fillColor: '#fff', fillOpacity: 1, pmIgnore: true, interactive: false
+  });
+  // textContent で入れるので、名前がHTMLとして実行されることはない
+  m.bindTooltip(el('div', { textContent: label.name }),
+    { permanent: true, direction: 'top', offset: [0, -4], className: 'pname' });
+  labelMarkers.set(label.id, m);
+  labelLayer.addLayer(m);
+}
+function redrawMarkers() {
+  labelLayer.clearLayers();
+  labelMarkers.clear();
+  labels.forEach(addMarker);
+}
+
+// 点が多角形の中にあるか(点から横に伸ばした線が、辺と奇数回交われば中)
+function isInside(label, layer) {
+  if (!(layer instanceof L.Polygon)) return false;   // ラインは国に含めない
+  const ring = layer.getLatLngs()[0], x = label.x, y = -label.z;
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a.lat > y) !== (b.lat > y) &&
+        x < (b.lng - a.lng) * (y - a.lat) / (b.lat - a.lat) + a.lng) inside = !inside;
+  }
+  return inside;
+}
+
+/* --- サイドバー --- */
+function labelRow(label) {
+  const name = el('input', { type: 'text', value: label.name, maxLength: 40, disabled: !canEdit });
+  name.dataset.label = label.id;
+  name.addEventListener('input', () => renameLabel(label, name));
+  const btnGo = el('button', { textContent: '移動' });
+  btnGo.addEventListener('click', () => map.setView([-label.z, label.x], Math.max(map.getZoom(), LABEL_ZOOM)));
+  const kids = [name, btnGo];
+  if (canEdit) {
+    const btnDel = el('button', { textContent: '削除', className: 'danger' });
+    btnDel.addEventListener('click', () => deleteLabel(label));
+    kids.push(btnDel);
+  }
+  return el('div', { className: 'row' }, kids);
+}
+// 1件ならそのまま表示、2件以上なら開閉できるリストにする
+function labelList(key, items) {
+  const rows = items.map(labelRow);
+  const title = `地点(${items.length})`;
+  if (items.length < 2) {
+    return el('div', { className: 'labels' }, [el('div', { className: 'labels-title', textContent: title }), ...rows]);
+  }
+  const box = el('details', { className: 'labels', open: openLists.has(key) },
+    [el('summary', { textContent: title }), ...rows]);
+  box.addEventListener('toggle', () => {
+    if (!box.isConnected) return;   // 一覧を作り直したあとの、古い要素の通知は無視
+    if (box.open) openLists.add(key); else openLists.delete(key);
+  });
+  return box;
+}
+
+/* --- サーバーとの同期(変更した1件だけを送る) --- */
+function sendLabel(request) {
+  setStatus('保存中…');
+  labelQueue = labelQueue.then(async () => {
+    const { data, error } = await request().select();
+    if (error) throw error;
+    if (!data.length) throw new Error('対象がありません。「最新を読み込む」を押してください');
+    setStatus('保存しました ' + new Date().toLocaleTimeString('ja-JP'));
+  }).catch(e => {
+    console.error(e);
+    setStatus('ラベルの保存に失敗: ' + (e.message || e), true);
+    alert('ラベルを保存できませんでした: ' + (e.message || e));
+  });
+  return labelQueue;
+}
+function createLabel(x, z) {
+  const label = { id: newId(), name: `地点${labels.length + 1}`, x, z };
+  labels.push(label);
+  addMarker(label);
+  sendLabel(() => sb.from('labels').insert(label));
+  // 置いた場所のリストを開いて、すぐ名前を入力できるようにする
+  const keys = borders.getLayers().filter(l => isInside(label, l)).map(l => l.feature.properties.id);
+  (keys.length ? keys : [NO_COUNTRY]).forEach(k => openLists.add(k));
+  renderList();
+  const input = listEl.querySelector(`input[data-label="${label.id}"]`);
+  if (input && !appEl.classList.contains('collapsed')) { input.focus(); input.select(); }
+}
+function saveName(id) {
+  const pending = nameTimers.get(id);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  nameTimers.delete(id);
+  const name = pending.label.name.trim() || '名称なし';
+  sendLabel(() => sb.from('labels').update({ name, updated_at: new Date().toISOString() }).eq('id', id));
+}
+function renameLabel(label, input) {
+  if (!canEdit) return;
+  label.name = input.value;
+  // 同じラベルが複数の国のリストにあるときは、ほかの入力欄もそろえる
+  listEl.querySelectorAll(`input[data-label="${label.id}"]`).forEach(o => { if (o !== input) o.value = input.value; });
+  const tip = labelMarkers.get(label.id).getTooltip();
+  tip.getContent().textContent = label.name;
+  tip.update();
+  const pending = nameTimers.get(label.id);
+  if (pending) clearTimeout(pending.timer);
+  nameTimers.set(label.id, { label, timer: setTimeout(() => saveName(label.id), 800) });
+  setStatus('未保存の変更があります…');
+}
+function deleteLabel(label) {
+  const pending = nameTimers.get(label.id);
+  if (pending) { clearTimeout(pending.timer); nameTimers.delete(label.id); }
+  labels = labels.filter(l => l.id !== label.id);
+  redrawMarkers();
+  renderList();
+  sendLabel(() => sb.from('labels').delete().eq('id', label.id));
+}
+async function flushLabels() {
+  [...nameTimers.keys()].forEach(saveName);
+  await labelQueue;
+}
+async function loadLabels() {
+  await flushLabels();
+  const { data, error } = await sb.from('labels').select('id,name,x,z').order('updated_at');
+  if (error) { setStatus('ラベルの読み込みに失敗: ' + error.message, true); return; }
+  labels = data;
+  redrawMarkers();
+  renderList();
+}
+
+/* --- 設置ボタン(国境を描くツールの欄。ログインした国王にだけ表示される) --- */
+function setLabelMode(on) {
+  on = !!on && canEdit;
+  if (on && map.getZoom() < LABEL_ZOOM) { alert('ラベルを置くには、地図をもっと拡大してください'); on = false; }
+  if (on) {
+    setVertexMode(false);
+    try {
+      map.pm.disableDraw(); map.pm.disableGlobalEditMode();
+      map.pm.disableGlobalDragMode(); map.pm.disableGlobalRemovalMode();
+    } catch (e) { /* 無視 */ }
+    const toggle = document.getElementById('placeToggle');
+    if (!toggle.checked) toggle.click();   // 非表示のままだと置いたものが見えない
+  }
+  labelMode = on;
+  map.getContainer().classList.toggle('label-mode', on);
+}
+map.pm.Toolbar.createCustomControl({
+  name: 'addLabel', block: 'draw', title: 'ラベルを設置', className: 'icon-label',
+  toggle: false, onClick: () => setLabelMode(!labelMode)
+});
+map.on('click', e => {
+  if (!labelMode || !canEdit) return;
+  if (map.getZoom() < LABEL_ZOOM) { alert('ラベルを置くには、地図をもっと拡大してください'); return; }
+  setLabelMode(false);
+  createLabel(Math.floor(e.latlng.lng), Math.floor(-e.latlng.lat));
+});
 
 /* ===== 表示設定 ===== */
 function bindStoredToggle(id, key, apply) {
@@ -800,6 +1006,11 @@ bindStoredToggle('gridToggle', 'grid', on => {
 });
 bindStoredToggle('labelToggle', 'labels', on => {
   map.getContainer().classList.toggle('hide-labels', !on);
+});
+
+bindStoredToggle('placeToggle', 'places', on => {
+  showLabels = on;
+  updateLabelVisibility();
 });
 
 /* ===== 起動 ===== */
