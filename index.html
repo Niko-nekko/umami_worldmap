@@ -85,7 +85,6 @@
   .icon-label::after { content: '📍'; display: block; text-align: center; font-size: 16px; line-height: 30px; }
   #map.label-mode { cursor: crosshair; }
   #map.label-mode .leaflet-interactive { cursor: crosshair; }
-  #map.label-mode .icon-label { background-color: #f4a261; }
   /* ラベルは、消しゴムモードのときだけタップできる(ほかの操作のじゃまをしない) */
   #map:not(.erase-mode) .pdot, #map:not(.erase-mode) .leaflet-tooltip.pname { pointer-events: none !important; }
   .labels { margin-top: 8px; border-top: 1px solid #444; padding-top: 6px; }
@@ -613,6 +612,8 @@ const PM_OPTS = {
 };
 map.pm.setLang('ja');
 map.pm.setGlobalOptions({ snappable: true, snapDistance: 15 });
+map.pm.Toolbar.changeActionsOfControl('Line', ['removeLastVertex', 'cancel']);
+map.pm.Toolbar.changeActionsOfControl('Polygon', ['removeLastVertex', 'cancel']);
 
 map.on('pm:create', e => {
   const layer = e.layer;
@@ -977,10 +978,15 @@ function setLabelMode(on) {
   }
   labelMode = on;
   map.getContainer().classList.toggle('label-mode', on);
+  map.pm.Toolbar.toggleButton('addLabel', on, false);   // 追加:ボタンの表示をそろえる
 }
+
 map.pm.Toolbar.createCustomControl({
   name: 'addLabel', block: 'draw', title: 'ラベルを設置', className: 'icon-label',
-  toggle: false, onClick: () => setLabelMode(!labelMode)
+  toggle: true,
+  onClick: () => setLabelMode(!labelMode),
+  afterClick: () => map.pm.Toolbar.toggleButton('addLabel', labelMode, false),
+  actions: [{ text: 'キャンセル', onClick: () => setLabelMode(false) }]
 });
 map.on('click', e => {
   if (!labelMode || !canEdit) return;
