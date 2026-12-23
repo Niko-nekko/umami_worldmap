@@ -819,6 +819,7 @@ const NO_COUNTRY = 'none';            // 「所属なし」の開閉状態を覚
 let labels = [];                      // { id, name, x, z }
 let labelMode = false;
 let showLabels = true;                // 「ラベルを表示」のチェック
+map.createPane('places').style.zIndex = 640;   // 国旗・国名の層(650)より下
 const labelLayer = L.layerGroup();
 const labelMarkers = new Map();       // id → マーカー
 const openLists = new Set();          // 開いているリスト(国のid)
@@ -838,7 +839,7 @@ function addMarker(label) {
   });
   // textContent で入れるので、名前がHTMLとして実行されることはない
   m.bindTooltip(el('div', { textContent: label.name }),
-    { permanent: true, direction: 'top', offset: [0, 8], className: 'pname', interactive: true });   // 名前の文字もタップできる
+    { permanent: true, direction: 'top', offset: [0, 8], className: 'pname', interactive: true ,pane: 'places'});   // 名前の文字もタップできる
   m.on('click', () => {
     if (canEdit && map.pm.globalRemovalModeEnabled()) deleteLabel(label);
   });
