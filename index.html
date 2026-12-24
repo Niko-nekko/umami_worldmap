@@ -193,7 +193,7 @@ const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null
 const CHUNK = 16;
 const PALETTE = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#e67e22', '#1abc9c', '#ff6fa5'];
 const MIN_ZOOM = -4;       // タイルの最小ズーム(make_tiles.pyの --min-zoom と合わせる)
-const NATIVE_MAX = 2;      // タイルが存在する最大ズーム(make_tiles.py が表示する値。--ppb 2 なら 1)
+const NATIVE_MAX = 0;      // タイルが存在する最大ズーム(make_tiles.py が表示する値。--ppb 2 なら 1)
 
 /*
  * 座標系:
