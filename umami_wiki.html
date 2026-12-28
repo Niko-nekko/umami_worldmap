@@ -15,28 +15,36 @@
 <meta name="twitter:card" content="summary_large_image">
 <style>
   * { box-sizing: border-box; }
+  @font-face {
+  font-family: "Denki";
+  src: url("x8y12pxDenkiChip.ttf") format("truetype");
+  font-style: normal;
+  font-display: swap;
+  }
   body { margin: 0; background: #f8f9fa; color: #202122; font: 14px/1.7 sans-serif; }
   a { color: #36c; text-decoration: none; }
-  a:hover { text-decoration: underline; }
+  a:hover { text-decoration: underline;}
   header, .page, footer { max-width: 1100px; margin: 0 auto; }
   header img { display: block; width: 100%; height: 300px; object-fit: contain; }
-  .page { display: flex; align-items: flex-start; gap: 24px; padding: 16px; }
-  #toc { width: 220px; flex: none; position: sticky; top: 8px; max-height: 95vh; overflow: auto; font-size: 13px; }
-  #toc summary { font-weight: bold; border-bottom: 1px solid #a2a9b1; cursor: pointer; }
+  .page { display: flex; align-items: flex-start; gap: 24px; padding: 16px; background: #b9c5d2;}
+  #toc { width: 220px; flex: none; position: sticky; top: 8px; max-height: 95vh; overflow: visible; font-size: 13px; }
+  #toc summary { font-weight: bold; border: 2px solid #a2a9b1;box-shadow: 0 5px 0 #444444;border-bottom: none; cursor: pointer; }
+  #toc summary:hover{box-shadow:none;border: 2px solid #a2a9b1;transform: translateY(5px);}
   #toc ul { list-style: none; margin: 4px 0; padding: 0; }
   #toc ul ul { padding-left: 1.6em; }
   main { flex: 1; min-width: 0; background: #fff; border: 1px solid #a2a9b1; padding: 16px 24px 32px; overflow-wrap: anywhere; }
-  .tabs { display: flex; justify-content: flex-end; gap: 4px; border-bottom: 1px solid #a2a9b1; }
-  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: #36c; padding: 4px 10px; cursor: pointer; }
-  .tabs button.on { color: #202122; border-bottom-color: #202122; }
-  h1, h2, h3 { font-family: "Linux Libertine", Georgia, "Times New Roman", serif; font-weight: normal; line-height: 1.4; }
-  h1 { font-size: 28px; margin: 12px 0 0; border-bottom: 1px solid #a2a9b1; }
+  .tabs { display: flex; padding-bottom: 5px; justify-content: flex-end; gap: 4px; border-bottom: 1px solid #a2a9b1; }
+  .tabs button { display: inline; color:#36c;background: none;  padding: 4px 10px; border: 2px solid #a2a9b1; border-bottom: none; box-shadow: 0 5px 0 #444444; cursor: pointer; }
+  .tabs button:hover{box-shadow: none;border: 2px solid #a2a9b1;transform: translateY(5px);}
+  .tabs button.on { color: #202122; border: 2px solid #a2a9b1; box-shadow: none;transform: translateY(5px);}
+  h1, h2, h3 { font-family:"Denki", serif; font-weight: normal; line-height: 1.4; }
+  h1 { font-size: 28px; margin: 12px 0 0; padding: 0 10px 0; border-right: 2px ; border: 2px solid #a2a9b1; box-shadow: 0 5px 0 #444444;border-bottom: none;}
   h2 { font-size: 22px; margin: 24px 0 8px; border-bottom: 1px solid #a2a9b1; overflow: hidden; }
   h3 { font-size: 17px; font-weight: bold; margin: 16px 0 4px; }
-  .sub { font-size: 12px; color: #54595d; margin-bottom: 8px; }
+  .sub { margin-top: 10px; ;font-size: 12px; color: #54595d; margin-bottom: 8px; }
   .edit { font: 12px sans-serif; margin-left: 10px; background: none; border: 0; color: #36c; cursor: pointer; }
-  .infobox { float: right; width: 260px; margin: 0 0 12px 16px; border: 1px solid #a2a9b1; background: #f8f9fa; border-collapse: collapse; font-size: 12px; }
-  .infobox caption { font-weight: bold; font-size: 15px; background: #cedff2; border: 1px solid #a2a9b1; border-bottom: 0; padding: 4px; }
+  .infobox { float: right; width: 260px; margin: 0 0 12px 16px; border: 2px solid #a2a9b1; box-shadow: 0 5px 0 #444444;border-bottom: none; background: #f8f9fa; border-collapse: collapse; font-size: 12px; }
+  .infobox caption {font-family:"Denki"; font-weight: bold; font-size: 20px; background: #cedff2; border: 1px solid #a2a9b1; border-bottom: 0; padding: 4px; }
   .infobox th, .infobox td { text-align: left; vertical-align: top; padding: 4px 8px; border-top: 1px solid #eaecf0; }
   .infobox th { width: 40%; }
   textarea { width: 100%; height: 50vh; font: 13px/1.6 monospace; padding: 8px; }
@@ -45,7 +53,7 @@
   .btn.main { background: #36c; border-color: #36c; color: #fff; }
   .note { background: #eaf3ff; border: 1px solid #36c; padding: 8px 12px; margin: 8px 0; font-size: 12px; }
   #status { color: #b32424; min-height: 1.7em; }
-  footer { padding: 0 16px 24px; font-size: 12px; color: #54595d; }
+  footer { background: #838b94; padding: 0 16px 24px; font-size: 12px; color: #000000; }
   @media (max-width: 720px) {
     header img { height: auto; }
     .page { display: block; padding: 8px; }
@@ -57,7 +65,6 @@
 </head>
 <body>
 <header>
-  <img src="umami_large.png" alt="UMAMI SMP">
 </header>
 <div class="page">
   <nav aria-label="目次"><details id="toc" open><summary>目次</summary><div id="toc_list"></div></details></nav>
@@ -68,7 +75,6 @@
       <button id="tab_history">履歴表示</button>
     </div>
     <h1>マイクラの味</h1>
-    <div class="sub">出典: マイクラの味wiki</div>
     <div id="status" role="status"></div>
     <div id="view"></div>
   </main>
@@ -87,7 +93,6 @@ const SKELETON = `{{基本情報
 | 名称 = 
 | 種類 = 
 | 開始日 = 
-| 版 = 
 | 参加人数 = 
 }}
 
@@ -97,7 +102,7 @@ const SKELETON = `{{基本情報
 
 == 参加方法 ==
 
-== ルール ==
+== 法 ==
 
 == 国家 ==
 
@@ -111,8 +116,7 @@ const SKELETON = `{{基本情報
 
 == 関連項目 ==
 
-== 外部リンク ==
-* [https://niko-nekko.github.io/umami_worldmap/ 世界地図]
+
 `;
 
 const $ = id => document.getElementById(id);
