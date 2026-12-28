@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head prefix="og: https://ogp.me/ns#">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マイクラの味wiki</title>
+<link rel="icon" href="favicon.ico" sizes="32x32" type="image/x-icon">
+<link rel="icon" href="umami_icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="umami_apple_icon.png">
+<meta property="og:title" content="マイクラの味wiki">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://niko-nekko.github.io/umami_worldmap/umami_wiki.html">
+<meta property="og:image" content="https://niko-nekko.github.io/umami_worldmap/umami_large.png">
+<meta property="og:description" content="マイクラの味wikiは、Minecraftのrealmsサーバー「マイクラの味」についての情報をしるしたものです。">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f8f9fa; color: #202122; font: 14px/1.7 sans-serif; }
+  a { color: #36c; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  header, .page, footer { max-width: 1100px; margin: 0 auto; }
+  header img { display: block; width: 100%; height: 300px; object-fit: contain; }
+  .page { display: flex; align-items: flex-start; gap: 24px; padding: 16px; }
+  #toc { width: 220px; flex: none; position: sticky; top: 8px; max-height: 95vh; overflow: auto; font-size: 13px; }
+  #toc summary { font-weight: bold; border-bottom: 1px solid #a2a9b1; cursor: pointer; }
+  #toc ul { list-style: none; margin: 4px 0; padding: 0; }
+  #toc ul ul { padding-left: 1.6em; }
+  main { flex: 1; min-width: 0; background: #fff; border: 1px solid #a2a9b1; padding: 16px 24px 32px; overflow-wrap: anywhere; }
+  .tabs { display: flex; justify-content: flex-end; gap: 4px; border-bottom: 1px solid #a2a9b1; }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: #36c; padding: 4px 10px; cursor: pointer; }
+  .tabs button.on { color: #202122; border-bottom-color: #202122; }
+  h1, h2, h3 { font-family: "Linux Libertine", Georgia, "Times New Roman", serif; font-weight: normal; line-height: 1.4; }
+  h1 { font-size: 28px; margin: 12px 0 0; border-bottom: 1px solid #a2a9b1; }
+  h2 { font-size: 22px; margin: 24px 0 8px; border-bottom: 1px solid #a2a9b1; overflow: hidden; }
+  h3 { font-size: 17px; font-weight: bold; margin: 16px 0 4px; }
+  .sub { font-size: 12px; color: #54595d; margin-bottom: 8px; }
+  .edit { font: 12px sans-serif; margin-left: 10px; background: none; border: 0; color: #36c; cursor: pointer; }
+  .infobox { float: right; width: 260px; margin: 0 0 12px 16px; border: 1px solid #a2a9b1; background: #f8f9fa; border-collapse: collapse; font-size: 12px; }
+  .infobox caption { font-weight: bold; font-size: 15px; background: #cedff2; border: 1px solid #a2a9b1; border-bottom: 0; padding: 4px; }
+  .infobox th, .infobox td { text-align: left; vertical-align: top; padding: 4px 8px; border-top: 1px solid #eaecf0; }
+  .infobox th { width: 40%; }
+  textarea { width: 100%; height: 50vh; font: 13px/1.6 monospace; padding: 8px; }
+  input { width: 100%; padding: 6px; margin-top: 8px; border: 1px solid #a2a9b1; }
+  .btn { margin: 8px 8px 0 0; padding: 6px 16px; border: 1px solid #a2a9b1; background: #f8f9fa; cursor: pointer; }
+  .btn.main { background: #36c; border-color: #36c; color: #fff; }
+  .note { background: #eaf3ff; border: 1px solid #36c; padding: 8px 12px; margin: 8px 0; font-size: 12px; }
+  #status { color: #b32424; min-height: 1.7em; }
+  footer { padding: 0 16px 24px; font-size: 12px; color: #54595d; }
+  @media (max-width: 720px) {
+    header img { height: auto; }
+    .page { display: block; padding: 8px; }
+    #toc { position: static; width: auto; background: #fff; border: 1px solid #a2a9b1; padding: 8px; margin-bottom: 8px; }
+    main { padding: 8px 12px 24px; }
+    .infobox { float: none; width: 100%; margin: 0 0 12px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <img src="umami_large.png" alt="UMAMI SMP">
+</header>
+<div class="page">
+  <nav aria-label="目次"><details id="toc" open><summary>目次</summary><div id="toc_list"></div></details></nav>
+  <main>
+    <div class="tabs">
+      <button id="tab_read" class="on">閲覧</button>
+      <button id="tab_edit">編集</button>
+      <button id="tab_history">履歴表示</button>
+    </div>
+    <h1>マイクラの味</h1>
+    <div class="sub">出典: マイクラの味wiki</div>
+    <div id="status" role="status"></div>
+    <div id="view"></div>
+  </main>
+</div>
+<footer id="updated"></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ===== Supabase設定(地図と同じプロジェクト。公開キーのみ) ===== */
+const SUPABASE_URL = 'https://qpyargbopqmxomhgytbc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ElS-NK0vqGSIT6KidcoBpA_yvSX0H7Z';
+const TABLE = 'wiki_revisions';
+
+/* ===== 最初の骨組み(一度保存すると、以後はデータベースの内容を表示) ===== */
+const SKELETON = `{{基本情報
+| 名称 = 
+| 種類 = 
+| 開始日 = 
+| 版 = 
+| 参加人数 = 
+}}
+
+== 概要 ==
+
+== 歴史 ==
+
+== 参加方法 ==
+
+== ルール ==
+
+== 国家 ==
+
+== 地理 ==
+
+== 建築物 ==
+
+== 出来事 ==
+
+== 参加者 ==
+
+== 関連項目 ==
+
+== 外部リンク ==
+* [https://niko-nekko.github.io/umami_worldmap/ 世界地図]
+`;
+
+const $ = id => document.getElementById(id);
+const sb = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+let current = { id: 0, content: SKELETON };
+let ready = false;    // 最新版を読み込めたら編集できる
+let editing = false;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function button(text, onclick, cls) {
+  const b = el('button', text, cls);
+  b.type = 'button';
+  b.onclick = onclick;
+  return b;
+}
+
+/* '''太字''' と [https://... 表示名] だけを変換。HTMLは文字として表示する */
+function inline(parent, text) {
+  const re = /'''(.+?)'''|\[(https?:\/\/[^\s\]]+)(?:\s+([^\]]+))?\]/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    parent.append(text.slice(last, m.index));
+    if (m[1]) parent.append(el('b', m[1]));
+    else {
+      const a = el('a', m[3] || m[2]);
+      a.href = m[2];
+      a.rel = 'noopener nofollow ugc';
+      parent.append(a);
+    }
+    last = re.lastIndex;
+  }
+  parent.append(text.slice(last));
+}
+
+/* 見出し行の位置を調べる(節ごとの編集と目次に使う) */
+function headings(lines) {
+  const list = [];
+  lines.forEach((l, i) => {
+    const m = l.match(/^(={2,3})\s*(.+?)\s*\1\s*$/);
+    if (m) list.push({ line: i, level: m[1].length, title: m[2] });
+  });
+  return list;
+}
+function sectionEnd(lines, h) {
+  const next = headings(lines).find(x => x.line > h.line && x.level <= h.level);
+  return next ? next.line : lines.length;
+}
+
+function render(content, box, withEdit) {
+  box.replaceChildren();
+  const lines = content.split('\n');
+  const hs = headings(lines);
+  let list = null, para = [], info = null;
+  const flush = () => {
+    if (para.length) { const p = el('p'); inline(p, para.join(' ')); box.append(p); para = []; }
+    list = null;
+  };
+  lines.forEach((l, i) => {
+    const h = hs.find(x => x.line === i);
+    if (info) {
+      if (l.trim() === '}}') { info = null; return; }
+      const m = l.match(/^\|([^=]*)=(.*)$/);
+      if (m) {
+        const tr = info.insertRow(), td = el('td');
+        inline(td, m[2].trim());
+        tr.append(el('th', m[1].trim()), td);
+      }
+    } else if (l.trim() === '{{基本情報') {
+      flush();
+      info = el('table', '', 'infobox');
+      info.append(el('caption', 'マイクラの味'));
+      box.append(info);
+    } else if (h) {
+      flush();
+      const e = el('h' + h.level, h.title);
+      e.id = 'sec' + hs.indexOf(h);
+      if (withEdit) e.append(button('[編集]', () => edit(h), 'edit'));
+      box.append(e);
+    } else if (l.startsWith('* ')) {
+      if (!list) { flush(); list = el('ul'); box.append(list); }
+      const li = el('li'); inline(li, l.slice(2)); list.append(li);
+    } else if (!l.trim()) {
+      flush();
+    } else {
+      list = null;
+      para.push(l);
+    }
+  });
+  flush();
+}
+
+function renderToc(content) {
+  const root = el('ul');
+  let n2 = 0, n3 = 0, sub = null;
+  headings(content.split('\n')).forEach((h, i) => {
+    if (h.level === 2) { n2++; n3 = 0; sub = null; } else n3++;
+    const li = el('li'), a = el('a', (h.level === 2 ? n2 : n2 + '.' + n3) + ' ' + h.title);
+    a.href = '#sec' + i;
+    a.onclick = () => { if (editing) show(); };
+    li.append(a);
+    if (h.level === 2) { root.append(li); sub = li; }
+    else {
+      if (!sub) { root.append(li); return; }
+      if (!sub.querySelector('ul')) sub.append(el('ul'));
+      sub.querySelector('ul').append(li);
+    }
+  });
+  $('toc_list').replaceChildren(root);
+}
+
+function tab(name) {
+  for (const t of ['read', 'edit', 'history']) $('tab_' + t).classList.toggle('on', t === name);
+}
+function leave() {
+  return !editing || confirm('編集中の内容は保存されていません。移動しますか?');
+}
+
+function show() {
+  editing = false;
+  tab('read');
+  render(current.content, $('view'), true);
+  renderToc(current.content);
+}
+
+/* h を渡すとその節だけ、なければ全文を編集。restore は過去の版を戻すとき */
+function edit(h, restore) {
+  if (!ready) { $('status').textContent = '最新版を読み込めていないため、編集できません。'; return; }
+  if (!leave()) return;
+  editing = true;
+  tab('edit');
+  const base = current;
+  const lines = base.content.split('\n');
+  const from = h ? h.line : 0, to = h ? sectionEnd(lines, h) : lines.length;
+
+  const area = el('textarea');
+  area.value = restore ? restore.content : lines.slice(from, to).join('\n');
+  const author = el('input'); author.placeholder = '名前(任意)'; author.maxLength = 30;
+  const summary = el('input'); summary.placeholder = '編集内容の要約(任意)'; summary.maxLength = 200;
+  if (restore) summary.value = `版${restore.id}に戻す`;
+  const preview = el('div');
+  const full = () => [...lines.slice(0, from), ...area.value.split('\n'), ...lines.slice(to)].join('\n');
+
+  const save = button('変更を公開', async () => {
+    save.disabled = true;
+    $('status').textContent = '保存中…';
+    const { data, error } = await sb.from(TABLE)
+      .insert({ parent_id: base.id, content: full(), author: author.value.trim(), summary: summary.value.trim() })
+      .select().single();
+    save.disabled = false;
+    if (error) {
+      $('status').textContent = error.code === '23505'
+        ? '他の人が先に保存しました。文章をコピーして、ページを再読み込みしてから編集し直してください。'
+        : '保存できませんでした: ' + error.message;
+      return;
+    }
+    current = data;
+    $('status').textContent = '';
+    showUpdated();
+    show();
+  }, 'btn main');
+
+  $('view').replaceChildren(
+    el('div', "書き方: == 見出し == / === 小見出し === / * 箇条書き / '''太字''' / [https://… 表示名]。誰でも閲覧できるので、個人情報は書かないでください。", 'note'),
+    area, author, summary, save,
+    button('プレビュー', () => render(full(), preview, false), 'btn'),
+    button('キャンセル', () => { editing = false; $('status').textContent = ''; show(); }, 'btn'),
+    preview
+  );
+}
+
+async function history() {
+  if (!ready) { $('status').textContent = '履歴を読み込めません。'; return; }
+  if (!leave()) return;
+  editing = false;
+  tab('history');
+  $('view').replaceChildren(el('p', '読み込み中…'));
+  const { data, error } = await sb.from(TABLE)
+    .select('id, author, summary, created_at').order('id', { ascending: false }).limit(100);
+  if (error) { $('view').replaceChildren(el('p', '読み込めませんでした: ' + error.message)); return; }
+  const ul = el('ul');
+  for (const r of data) {
+    const li = el('li', `版${r.id} ${new Date(r.created_at).toLocaleString('ja-JP')} ${r.author || '名無し'} ${r.summary ? '(' + r.summary + ')' : ''} `);
+    li.append(button('表示・復元', () => showOld(r.id), 'edit'));
+    ul.append(li);
+  }
+  $('view').replaceChildren(el('h2', '変更履歴(新しい順・100件まで)'), data.length ? ul : el('p', 'まだ編集はありません。'));
+}
+
+async function showOld(id) {
+  const { data, error } = await sb.from(TABLE).select().eq('id', id).single();
+  if (error) { $('status').textContent = '読み込めませんでした: ' + error.message; return; }
+  const body = el('div');
+  render(data.content, body, false);
+  renderToc(data.content);
+  $('view').replaceChildren(
+    el('div', `版${id}を表示しています。`, 'note'),
+    button('この版に戻す', () => edit(null, data), 'btn main'),
+    body
+  );
+}
+
+function showUpdated() {
+  $('updated').textContent = current.created_at
+    ? 'このページの最終更新: ' + new Date(current.created_at).toLocaleString('ja-JP') : '';
+}
+
+async function load() {
+  show();
+  if (!sb) { $('status').textContent = '読み込みに失敗しました。再読み込みしてください。'; return; }
+  const { data, error } = await sb.from(TABLE).select().order('id', { ascending: false }).limit(1);
+  if (error) { $('status').textContent = 'データベースに接続できません(wiki.sqlを実行したか確認してください): ' + error.message; return; }
+  if (data.length) current = data[0];
+  ready = true;
+  showUpdated();
+  show();
+}
+
+$('tab_read').onclick = () => { if (leave()) show(); };
+$('tab_edit').onclick = () => edit(null);
+$('tab_history').onclick = history;
+window.addEventListener('beforeunload', e => { if (editing) e.preventDefault(); });
+if (matchMedia('(max-width: 720px)').matches) $('toc').open = false;
+load();
+</script>
+</body>
+</html>
