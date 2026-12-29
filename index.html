@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
 <style>
   * { box-sizing: border-box; }
+  a{color:#36c; text-decoration: none;}
+  a:hover{text-decoration: underline;}
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif; background: #1b1b1f; }
   #app { display: flex; height: 100%; }
@@ -28,7 +30,9 @@
   #vertexToggle.on { background: #c0392b; border-color: #fff; }
   #app.collapsed #side { display: none; }
   #side { width: 300px; background: #25252b; color: #eee; display: flex; flex-direction: column; border-left: 1px solid #000; overflow-y: auto; max-height: 100%; }
-  #side h1 { font-size: 16px; margin: 0; padding: 12px; border-bottom: 1px solid #111; }
+  #side h1 {display: flex; line-height:1.8; font-size: 16px; margin: 0; padding: 12px; border-bottom: 1px solid #111; }
+  #side h1 button{font-size: 16px; margin-left: auto; background: #2f2f37; }
+  #side h1 button:hover{ background: #3a3a44; }
   #auth { padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #111; }
   #auth input { width: 100%; padding: 4px; margin-bottom: 6px; background: #1b1b1f; color: #fff; border: 1px solid #555; border-radius: 4px; }
   #authStatus { margin-bottom: 6px; }
@@ -108,7 +112,7 @@
     <button id="vertexToggle" type="button" hidden>✂ 角を消す</button> 
   </div>
   <div id="side">
-    <h1>国家一覧</h1>
+    <h1>国家一覧<button><a href="https://niko-nekko.github.io/umami_worldmap/umami_wiki.html" target="_self" rel="noopener noreferrer">wikiへ</a></button></h1>
     <details class="more"><summary>ログイン</summary>
     <div id="auth">
       <div id="authStatus">確認中…</div>
