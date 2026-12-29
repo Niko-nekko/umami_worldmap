@@ -43,6 +43,10 @@
   h1 { font-size: 28px; margin: 12px 0 0; padding: 0 10px 0; border-right: 2px ; border: 2px solid #a2a9b1; box-shadow: 0 5px 0 #444444;border-bottom: none;}
   h2 { font-size: 22px; margin: 24px 0 8px; border-bottom: 1px solid #a2a9b1; overflow: hidden; }
   h3 { font-size: 17px; font-weight: bold; margin: 16px 0 4px; }
+  .section > summary { display: block; list-style: none; cursor: pointer; }
+  .section > summary::-webkit-details-marker { display: none; }
+  .section > summary h2::before, .section > summary h3::before { content: "▼"; display: inline-block; width: 1.6em; font-size: 0.6em; color: #54595d; }
+  .section:not([open]) > summary h2::before, .section:not([open]) > summary h3::before { content: "▶"; }
   .sub { margin-top: 10px; ;font-size: 12px; color: #54595d; margin-bottom: 8px; }
   .edit { font: 12px sans-serif; margin-left: 10px; background: none; border: 0; color: #36c; cursor: pointer; }
   .infobox { float: right; width: 260px; margin: 0 0 12px 16px; border: 2px solid #a2a9b1; box-shadow: 0 5px 0 #444444;border-bottom: none; background: #f8f9fa; border-collapse: collapse; font-size: 12px; }
@@ -146,13 +150,14 @@ function button(text, onclick, cls) {
   return b;
 }
 
-/* '''太字''' と [https://... 表示名] だけを変換。HTMLは文字として表示する */
+/* '''太字''' と <br> と [https://... 表示名] だけを変換。HTMLは文字として表示する */
 function inline(parent, text) {
-  const re = /'''(.+?)'''|\[(https?:\/\/[^\s\]]+)(?:\s+([^\]]+))?\]/g;
+  const re = /'''(.+?)'''|\[(https?:\/\/[^\s\]]+)(?:\s+([^\]]+))?\]|<br\s*\/?>/gi;
   let last = 0, m;
   while ((m = re.exec(text))) {
     parent.append(text.slice(last, m.index));
     if (m[1]) parent.append(el('b', m[1]));
+    else if (!m[2]) parent.append(el('br'));
     else {
       const a = el('a', m[3] || m[2]);
       a.href = m[2];
@@ -183,8 +188,10 @@ function render(content, box, withEdit) {
   const lines = content.split('\n');
   const hs = headings(lines);
   let list = null, para = [], info = null;
+  const stack = [{ level: 1, node: box }];   // 今どの見出しの中にいるか
+  const here = () => stack[stack.length - 1].node;
   const flush = () => {
-    if (para.length) { const p = el('p'); inline(p, para.join(' ')); box.append(p); para = []; }
+    if (para.length) { const p = el('p'); inline(p, para.join(' ')); here().append(p); para = []; }
     list = null;
   };
   lines.forEach((l, i) => {
@@ -201,15 +208,22 @@ function render(content, box, withEdit) {
       flush();
       info = el('table', '', 'infobox');
       info.append(el('caption', 'マイクラの味'));
-      box.append(info);
+      here().append(info);
     } else if (h) {
       flush();
       const e = el('h' + h.level, h.title);
       e.id = 'sec' + hs.indexOf(h);
       if (withEdit) e.append(button('[編集]', () => edit(h), 'edit'));
-      box.append(e);
+      // 同じ階層かそれより下の節を終わらせてから、新しい節を作る
+      while (stack[stack.length - 1].level >= h.level) stack.pop();
+      const section = el('details', '', 'section'), summary = el('summary');
+      section.open = true;
+      summary.append(e);
+      section.append(summary);
+      here().append(section);
+      stack.push({ level: h.level, node: section });
     } else if (l.startsWith('* ')) {
-      if (!list) { flush(); list = el('ul'); box.append(list); }
+      if (!list) { flush(); list = el('ul'); here().append(list); }
       const li = el('li'); inline(li, l.slice(2)); list.append(li);
     } else if (!l.trim()) {
       flush();
@@ -228,7 +242,11 @@ function renderToc(content) {
     if (h.level === 2) { n2++; n3 = 0; sub = null; } else n3++;
     const li = el('li'), a = el('a', (h.level === 2 ? n2 : n2 + '.' + n3) + ' ' + h.title);
     a.href = '#sec' + i;
-    a.onclick = () => { if (editing) show(); };
+    a.onclick = () => {
+      if (editing) show();
+      // 閉じている節へ移動するときは開く(親の節も)
+      for (let d = document.getElementById('sec' + i)?.closest('details.section'); d; d = d.parentElement.closest('details.section')) d.open = true;
+    };
     li.append(a);
     if (h.level === 2) { root.append(li); sub = li; }
     else {
@@ -292,7 +310,7 @@ function edit(h, restore) {
   }, 'btn main');
 
   $('view').replaceChildren(
-    el('div', "書き方: == 見出し == / === 小見出し === / * 箇条書き / '''太字''' / [https://… 表示名]。誰でも閲覧できるので、個人情報は書かないでください。", 'note'),
+    el('div', "書き方: == 見出し == / === 小見出し === / *半角スペース 箇条書き / '''太字''' / <br> で改行 / [https://…半角スペース 表示名]。誰でも閲覧できるので、個人情報は書かないでください。", 'note'),
     area, author, summary, save,
     button('プレビュー', () => render(full(), preview, false), 'btn'),
     button('キャンセル', () => { editing = false; $('status').textContent = ''; show(); }, 'btn'),
