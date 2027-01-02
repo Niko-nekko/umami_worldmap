@@ -156,6 +156,7 @@
       <label><input type="checkbox" id="gridToggle" checked> グリッド線を表示</label>
       <label><input type="checkbox" id="labelToggle" checked> 国名・国旗を表示</label><br>
       <label><input type="checkbox" id="placeToggle" checked> ラベルを表示</label>
+      <label><input type="checkbox" id="borderToggle" checked> 国境を表示</label>
     </div>
     <div id="opts" hidden>
       <label><input type="checkbox" id="snapOnCreate" checked> 作成時に国境をチャンク境界に合わせる</label>
@@ -273,10 +274,12 @@ let selected = null;
 const listEl = document.getElementById('list');
 const saveStatusEl = document.getElementById('saveStatus');
 
+// 保存状態メッセージとエラー表示を更新する。
 function setStatus(msg, isError = false) {
   saveStatusEl.textContent = msg;
   saveStatusEl.style.color = isError ? '#ff8a8a' : '#9fd39f';
 }
+// 新しい国境やラベル用の識別IDを生成する。
 function newId() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
@@ -286,6 +289,7 @@ function newId() {
 }
 
 /* ===== 国境レイヤー ===== */
+// 国境の形状と選択状態に応じて線色・太さ・塗りつぶしを設定する。
 function styleLayer(layer) {
   const c = layer.feature.properties.color;
   const weight = layer === selected ? 4 : 2;
@@ -300,12 +304,13 @@ function styleLayer(layer) {
 const FLAG_MAX = 256;   // 保存する国旗の大きさ(長辺のピクセル数)。画面での表示サイズは CSS の .bflag で決まる
 
 // データベースの値をそのまま <img src> に使うので、画像のデータURLだけを通す
+// 国旗として安全なBase64画像データか判定する。
 function isSafeFlag(s) {
   return typeof s === 'string' && s.length < 300000 &&
           /^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s);
 }
 
-// 選んだ画像ファイルを、長辺 FLAG_MAX px 以下に縮小して、データURL(文字列)にする
+// 選択された画像ファイルを縮小し、国旗用の安全なData URLへ変換する。
 async function fileToFlag(file) {
   if (!file.type || !file.type.startsWith('image/')) throw new Error('画像ファイルを選んでください');
   if (file.size > 10 * 1024 * 1024) throw new Error('画像が大きすぎます(10MBまで)');
@@ -330,6 +335,7 @@ async function fileToFlag(file) {
 }
 
 // 国境の中央に出すラベル(国旗 + 国名)。国旗が上、国名が下
+// 国境の中央に表示する国旗と国名のHTML要素を作成する。
 function makeLabel(layer) {
   const box = el('div', { className: 'blabel' });
   const img = el('img', { className: 'bflag', alt: '' });
@@ -342,6 +348,7 @@ function makeLabel(layer) {
   updateLabel(layer);
   return box;
 }
+// 国境レイヤーの国名と国旗表示を現在のプロパティに更新する。
 function updateLabel(layer) {
   const p = layer.feature.properties, parts = layer._label;
   if (!parts) return;
@@ -357,11 +364,13 @@ function updateLabel(layer) {
   if (t) t.update();
 }
 
+// 国境のラベル位置を図形の現在の中心へ移動する。
 function moveLabel(layer) {
   const t = layer.getTooltip && layer.getTooltip();
   if (t && layer.getCenter) t.setLatLng(layer.getCenter());
 }
 
+// 新しい国境レイヤーの初期情報、スタイル、イベント、一覧への登録を行う。
 function registerLayer(layer) {
   if (!layer.feature) layer.feature = { type: 'Feature', properties: {} };
   const p = layer.feature.properties = layer.feature.properties || {};
@@ -376,6 +385,7 @@ function registerLayer(layer) {
   borders.addLayer(layer);
 }
 
+// 国境を選択し、選択枠とサイドバーのハイライトを更新する。
 function select(layer) {
   const prev = selected;
   selected = layer;
@@ -385,10 +395,12 @@ function select(layer) {
 }
 
 /* --- 吸着 --- */
+// 座標を指定されたチャンク単位の位置へ丸める。
 function snapLL(x) {
   if (Array.isArray(x)) return x.map(snapLL);
   return L.latLng(Math.round(x.lat / CHUNK) * CHUNK, Math.round(x.lng / CHUNK) * CHUNK);
 }
+// 国境の全頂点をチャンク境界に吸着させ、ラベル位置と編集状態を更新する。
 function snapLayer(layer) {
   layer.setLatLngs(snapLL(layer.getLatLngs()));
   moveLabel(layer);
@@ -396,6 +408,7 @@ function snapLayer(layer) {
 }
 
 /* --- 面積/長さ --- */
+// ポリゴンの面積またはラインの長さをブロック単位で計算する。
 function measure(layer) {
   let pts = layer.getLatLngs();
   while (Array.isArray(pts[0])) pts = pts[0];
@@ -415,11 +428,13 @@ function measure(layer) {
 }
 
 /* --- サイドバー描画(名前は textContent/value で入れるのでHTML注入にならない) --- */
+// 安全な設定内容でDOM要素を作成する共通ヘルパー。
 function el(tag, props = {}, children = []) {
   const e = Object.assign(document.createElement(tag), props);
   children.forEach(c => e.appendChild(c));
   return e;
 }
+// 国境と地点ラベルの一覧を編集・移動・削除操作付きで再描画する。
 function renderList() {
   listEl.textContent = '';
   borders.eachLayer(layer => {
@@ -505,11 +520,13 @@ function renderList() {
 }
 
 /* ===== GeoJSON変換(座標は [X, Z] ブロック) ===== */
+// Leaflet座標をMinecraftの[X,Z]ブロック座標へ再帰的に変換する。
 function toBlockCoords(c) {
   // Leafletの [lng, lat] → [X, Z]
   if (typeof c[0] === 'number') return [Math.round(c[0] * 100) / 100, Math.round(-c[1] * 100) / 100];
   return c.map(toBlockCoords);
 }
+// 現在の全国境をサーバー送信用のGeoJSON FeatureCollectionへ変換する。
 function buildFC() {
   const fc = {
     type: 'FeatureCollection',
@@ -524,6 +541,7 @@ function buildFC() {
   });
   return fc;
 }
+// GeoJSONから地図上の国境レイヤーを読み込み、必要なら新しいIDを振る。
 function importFC(data, newIds = false) {
   L.geoJSON(data, {
     coordsToLatLng: c => L.latLng(-c[1], c[0]),
@@ -541,12 +559,14 @@ let knownIds = new Set();     // サーバーに保存済みの図形ID(削除�
 let persistTimer = null;
 let syncQueue = Promise.resolve();
 
+// 国境の変更を遅延保存し、連続変更では送信回数をまとめる。
 function persist() {          // 呼び出しが続いても、最後の変更から0.8秒後に1回だけ送る
   if (!sb || !canEdit) return;
   clearTimeout(persistTimer);
   setStatus('未保存の変更があります…');
   persistTimer = setTimeout(() => { persistTimer = null; enqueueSync(); }, 800);
 }
+// 国境の同期処理を順番に実行するキューへ追加する。
 function enqueueSync() {
   syncQueue = syncQueue.then(syncToSupabase).catch(e => {
     console.error(e);
@@ -554,11 +574,13 @@ function enqueueSync() {
   });
   return syncQueue;
 }
+// 保留中の国境と地点ラベルをすべて直ちに保存する。
 async function flushNow() {
   await flushLabels();
   if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; await enqueueSync(); }
   else await syncQueue;
 }
+// 国境の追加・更新・削除をSupabaseへ同期する。
 async function syncToSupabase() {
   if (!sb || !canEdit || !user) return;
   setStatus('保存中…');
@@ -585,6 +607,7 @@ async function syncToSupabase() {
   knownIds = currentIds;
   setStatus('保存しました ' + new Date().toLocaleTimeString('ja-JP'));
 }
+// サーバーから国境を読み込み、地図と編集用の既知IDを更新する。
 async function loadFromServer() {
   if (!sb) return;
   setStatus('読み込み中…');
@@ -641,6 +664,7 @@ const optsEl = document.getElementById('opts');
 const btnImport = document.getElementById('btnImport');
 const btnClear = document.getElementById('btnClear');
 
+// ログイン状態と編集権限に応じて、認証表示と編集コントロールを切り替える。
 function updateAuthUI() {
   loginForm.hidden = !!user || !sb;
   btnLogout.hidden = !user;
@@ -664,6 +688,7 @@ function updateAuthUI() {
 }
 
 let authReady = false;
+// 認証セッションを確認し、管理者権限とUI表示を反映する。
 async function applySession(session) {
   const nextUser = session ? session.user : null;
   let nextCanEdit = false;
@@ -734,6 +759,7 @@ const appEl = document.getElementById('app');
 const sideToggle = document.getElementById('sideToggle');
 const mobileQuery = window.matchMedia('(max-width: 700px)');
 
+// サイドバーの開閉状態に応じたボタン文字とアクセシビリティ属性を更新する。
 function updateToggleLabel() {
   const closed = appEl.classList.contains('collapsed');
   sideToggle.textContent = closed
@@ -757,11 +783,13 @@ const btnVertex = document.getElementById('vertexToggle');
 let vertexMode = false;
 
 // 国境の「角」の座標の配列(多角形は外側の輪)
+// ポリゴンの外側の頂点配列またはラインの頂点配列を取得する。
 function vertexRing(layer) {
   const ll = layer.getLatLngs();
   return layer instanceof L.Polygon ? ll[0] : ll;
 }
 
+// 指定された国境の頂点を削除し、形状と一覧表示を更新する。
 function removeVertex(layer, idx) {
   const isPoly = layer instanceof L.Polygon;
   const ring = vertexRing(layer).slice();
@@ -776,6 +804,7 @@ function removeVertex(layer, idx) {
   renderList();          // 面積の表示を更新し、角のマーカーも作り直す
 }
 
+// 頂点削除モード中に、各国境の角へタップ可能な円マーカーを表示する。
 function showVertexMarkers() {
   vertexLayer.clearLayers();
   if (!vertexMode) return;
@@ -792,6 +821,7 @@ function showVertexMarkers() {
   });
 }
 
+// 頂点削除モードをオン・オフし、ほかの編集モードとの競合を防ぐ。
 function setVertexMode(on) {
   vertexMode = !!on && canEdit;
   if (vertexMode) {                                 // 描画・編集など、ほかの操作は止める
@@ -830,6 +860,7 @@ const openLists = new Set();          // 開いているリスト(国のid)
 const nameTimers = new Map();         // 名前の保存待ち id → { timer, label }
 let labelQueue = Promise.resolve();   // 追加・変更・削除を順番に送る
 
+// 地点ラベルの表示設定と現在のズームに応じてラベルレイヤーを切り替える。
 function updateLabelVisibility() {
   if (showLabels && map.getZoom() >= LABEL_ZOOM) labelLayer.addTo(map);
   else map.removeLayer(labelLayer);
@@ -837,6 +868,7 @@ function updateLabelVisibility() {
 map.on('zoomend', updateLabelVisibility);
 updateLabelVisibility();
 
+// 地点ラベルの円マーカーとツールチップを作成してレイヤーへ追加する。
 function addMarker(label) {
   const m = L.circleMarker([-label.z, label.x], {
     radius: 4, color: '#000', weight: 2, fillColor: '#fff', fillOpacity: 1, pmIgnore: true, className: 'pdot'
@@ -850,6 +882,7 @@ function addMarker(label) {
   labelMarkers.set(label.id, m);
   labelLayer.addLayer(m);
 }
+// 保存済み地点ラベルのマーカーをすべて再描画する。
 function redrawMarkers() {
   labelLayer.clearLayers();
   labelMarkers.clear();
@@ -857,6 +890,7 @@ function redrawMarkers() {
 }
 
 // 点が多角形の中にあるか(点から横に伸ばした線が、辺と奇数回交われば中)
+// 点がポリゴンの内側にあるか判定し、ラインは所属判定しない。
 function isInside(label, layer) {
   if (!(layer instanceof L.Polygon)) return false;   // ラインは国に含めない
   const ring = layer.getLatLngs()[0], x = label.x, y = -label.z;
@@ -870,6 +904,7 @@ function isInside(label, layer) {
 }
 
 /* --- サイドバー --- */
+// 地点ラベルの名前変更・移動・削除UIを持つ一覧行を作成する。
 function labelRow(label) {
   const name = el('input', { type: 'text', value: label.name, maxLength: 40, disabled: !canEdit });
   name.dataset.label = label.id;
@@ -885,6 +920,7 @@ function labelRow(label) {
   return el('div', { className: 'row' }, kids);
 }
 // 1件ならそのまま表示、2件以上なら開閉できるリストにする
+// 地点ラベルの件数に応じて、通常表示または開閉可能な一覧を作成する。
 function labelList(key, items) {
   const rows = items.map(labelRow);
   const title = `地点(${items.length})`;
@@ -901,6 +937,7 @@ function labelList(key, items) {
 }
 
 /* --- サーバーとの同期(変更した1件だけを送る) --- */
+// 地点ラベルの単一変更を順番に保存し、失敗時にエラー表示を行う。
 function sendLabel(request) {
   setStatus('保存中…');
   labelQueue = labelQueue.then(async () => {
@@ -915,6 +952,7 @@ function sendLabel(request) {
   });
   return labelQueue;
 }
+// 地図上に地点ラベルを作成し、所属国の一覧へ追加して保存する。
 function createLabel(x, z) {
   const label = { id: newId(), name: `地点${labels.length + 1}`, x, z };
   labels.push(label);
@@ -927,6 +965,7 @@ function createLabel(x, z) {
   const input = listEl.querySelector(`input[data-label="${label.id}"]`);
   if (input && !appEl.classList.contains('collapsed')) { input.focus(); input.select(); }
 }
+// 入力の待機時間が経過した地点ラベル名をサーバーへ保存する。
 function saveName(id) {
   const pending = nameTimers.get(id);
   if (!pending) return;
@@ -935,6 +974,7 @@ function saveName(id) {
   const name = pending.label.name.trim() || '所属なし';
   sendLabel(() => sb.from('labels').update({ name, updated_at: new Date().toISOString() }).eq('id', id));
 }
+// 地点ラベル名の入力を状態へ反映し、重複入力欄と保存予約を更新する。
 function renameLabel(label, input) {
   if (!canEdit) return;
   label.name = input.value;
@@ -948,6 +988,7 @@ function renameLabel(label, input) {
   nameTimers.set(label.id, { label, timer: setTimeout(() => saveName(label.id), 800) });
   setStatus('未保存の変更があります…');
 }
+// 地点ラベルを地図とサイドバーから削除し、サーバーへ削除を送信する。
 function deleteLabel(label) {
   const pending = nameTimers.get(label.id);
   if (pending) { clearTimeout(pending.timer); nameTimers.delete(label.id); }
@@ -956,10 +997,12 @@ function deleteLabel(label) {
   renderList();
   sendLabel(() => sb.from('labels').delete().eq('id', label.id));
 }
+// 保留中の地点ラベル名とラベルキューをすべて保存し終えるまで待つ。
 async function flushLabels() {
   [...nameTimers.keys()].forEach(saveName);
   await labelQueue;
 }
+// サーバーから地点ラベルを読み込み、マーカーとサイドバーを再描画する。
 async function loadLabels() {
   await flushLabels();
   const { data, error } = await sb.from('labels').select('id,name,x,z').order('updated_at');
@@ -969,6 +1012,7 @@ async function loadLabels() {
   renderList();
 }
 /* --- 設置ボタン(国境を描くツールの欄。ログインした国王にだけ表示される) --- */
+// 地点ラベルの設置モードを切り替え、地図を操作可能なズームへ調整する。
 function setLabelMode(on) {
   on = !!on && canEdit;
   if (on && map.getZoom() < LABEL_ZOOM) map.setZoom(LABEL_ZOOM, { animate: true });
@@ -1001,6 +1045,7 @@ map.on('click', e => {
 });
 
 /* ===== 表示設定 ===== */
+// チェックボックスとlocalStorageを連携し、表示ON/OFFの状態を保存する。
 function bindStoredToggle(id, key, apply) {
   const toggle = document.getElementById(id);
   const set = on => {
@@ -1026,6 +1071,10 @@ bindStoredToggle('labelToggle', 'labels', on => {
 bindStoredToggle('placeToggle', 'places', on => {
   showLabels = on;
   updateLabelVisibility();
+});
+bindStoredToggle('borderToggle', 'borders', on => {
+  if (on) borders.addTo(map);
+  else map.removeLayer(borders);
 });
 
 /* ===== 起動 ===== */
